@@ -13,6 +13,13 @@ export default defineConfig({
   },
   build: {
     outDir: "dist",
+    rollupOptions: {
+      // 桌面版与手机离线版是两个入口，共用一个 dist
+      input: {
+        main: "index.html",
+        mobile: "mobile.html",
+      },
+    },
   },
   test: {
     environment: "jsdom",
