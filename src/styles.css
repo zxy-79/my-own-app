@@ -2114,21 +2114,37 @@ button.application-status { cursor: pointer; }
 .dayflow-entry-copy strong { color: var(--text); font-size: 12px; font-weight: 560; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dayflow-entry-copy small { color: var(--text-faint); font-size: 10px; }
 .dayflow-duration { flex: 0 0 auto; color: var(--text-soft); font-size: 10.5px; font-variant-numeric: tabular-nums; }
-.dayflow-remove { flex: 0 0 auto; width: 20px; height: 20px; display: grid; place-items: center; border: 0; border-radius: 6px; background: transparent; color: var(--text-faint); cursor: pointer; opacity: 0; transition: opacity 140ms ease, color 140ms ease; }
-.dayflow-entry:hover .dayflow-remove, .dayflow-remove:focus-visible { opacity: 1; }
-.dayflow-remove:hover { color: var(--danger); background: var(--danger-soft); }
+.dayflow-entry .dayflow-remove { flex: 0 0 auto; width: 20px; height: 20px; display: grid; place-items: center; border: 0; border-radius: 6px; background: transparent; color: var(--text-faint); cursor: pointer; opacity: 0; transition: opacity 140ms ease, color 140ms ease; }
+.dayflow-entry:hover .dayflow-remove, .dayflow-entry .dayflow-remove:focus-visible { opacity: 1; }
+.dayflow-entry .dayflow-remove:hover { color: var(--danger); background: var(--danger-soft); }
 .dayflow-add { width: 100%; min-height: 30px; margin-top: 6px; display: flex; align-items: center; justify-content: center; gap: 5px; border: 1px dashed var(--border); border-radius: var(--radius-chip); background: transparent; color: var(--text-soft); font-size: 11px; cursor: pointer; }
 .dayflow-add:hover { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-deep); }
-.dayflow-plan { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-inset); background: var(--surface-sheet); transition: border-color var(--motion-control) ease, background var(--motion-control) ease; }
+.dayflow-plan { display: flex; align-items: center; gap: 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-inset); background: var(--surface-sheet); transition: border-color var(--motion-control) ease, background var(--motion-control) ease; }
 .dayflow-plan:hover { border-color: color-mix(in srgb, var(--accent) 28%, var(--border)); }
 .dayflow-plan.is-done { opacity: .62; }
 .dayflow-plan.is-done .dayflow-plan-copy strong { text-decoration: line-through; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); }
 .dayflow-plan.is-running { border-color: color-mix(in srgb, var(--accent) 46%, transparent); background: var(--accent-soft); }
-.dayflow-plan-copy { display: grid; gap: 1px; min-width: 0; flex: 1; }
+.dayflow-plan-copy { display: grid; gap: 1px; min-width: 0; flex: 1; margin: 0 8px; }
 .dayflow-plan-copy strong { color: var(--text); font-size: 12px; font-weight: 560; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dayflow-plan-copy small { color: var(--text-faint); font-size: 10px; }
 .dayflow-done-mark { flex: 0 0 auto; color: var(--success); font-size: 10.5px; }
 .dayflow-running { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 3px; color: var(--accent-deep); font-size: 10.5px; }
+/* 行内操作：默认整行只露一个淡 ▶，鼠标碰到（或键盘聚焦）时两侧往内缩，滑出完成点与隐藏键 */
+.dayflow-reveal { flex: 0 0 auto; display: flex; align-items: center; width: 0; opacity: 0; overflow: hidden; transition: width 160ms var(--ease-out), margin 160ms var(--ease-out), opacity 120ms ease; }
+.dayflow-plan:hover .dayflow-reveal,
+.dayflow-plan:focus-within .dayflow-reveal { width: 22px; opacity: 1; margin-inline: 5px; }
+.dayflow-complete { width: 20px; height: 20px; flex: 0 0 20px; display: grid; place-items: center; border: 1.5px solid var(--border-strong); border-radius: 50%; background: transparent; color: var(--on-accent); cursor: pointer; transition: background var(--motion-control) ease, border-color var(--motion-control) ease; }
+.dayflow-complete:hover { border-color: var(--accent); background: var(--accent-soft); }
+.dayflow-complete.is-done { border-color: var(--accent); background: var(--accent); }
+.dayflow-complete.is-done:hover { background: var(--accent-deep); border-color: var(--accent-deep); }
+.dayflow-remove { width: 22px; height: 22px; flex: 0 0 22px; display: grid; place-items: center; border: 0; border-radius: 7px; background: transparent; color: var(--text-faint); cursor: pointer; }
+.dayflow-remove:hover { color: var(--danger); background: var(--danger-soft); }
+.dayflow-restore { width: 100%; margin-top: 8px; min-height: 26px; border: 1px dashed var(--border); border-radius: var(--radius-chip); background: transparent; color: var(--text-soft); font-size: 10.5px; cursor: pointer; }
+.dayflow-restore:hover { border-color: var(--accent); color: var(--accent-deep); background: var(--accent-soft); }
+/* 触屏没有悬停，两个键直接常显 */
+@media (hover: none) {
+  .dayflow-reveal { width: 22px; opacity: 1; margin-inline: 5px; }
+}
 /* 行尾的开始键默认很淡，鼠标移到这一行或键盘聚焦时才浮出来 */
 .dayflow-start { flex: 0 0 auto; width: 22px; height: 22px; display: grid; place-items: center; border: 1px solid transparent; border-radius: 50%; background: transparent; color: var(--text-faint); opacity: .26; cursor: pointer; transition: opacity var(--motion-control) ease, background var(--motion-control) ease, border-color var(--motion-control) ease, color var(--motion-control) ease; }
 .dayflow-plan:hover .dayflow-start, .dayflow-start:hover, .dayflow-start:focus-visible { opacity: 1; border-color: color-mix(in srgb, var(--accent) 34%, transparent); background: var(--accent-soft); color: var(--accent-deep); }

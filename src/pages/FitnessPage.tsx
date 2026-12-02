@@ -9,6 +9,7 @@ import { formatDate, localDate } from "../utils";
 import { Badge, Button, EmptyState, EntityForm, Modal, PageHeader, Section, type FieldDefinition } from "../components/ui";
 import { ModuleArtwork } from "../components/ModuleArtwork";
 import { useTimer } from "../components/TimerLayer";
+import { beginWorkoutFromTemplate } from "../workout";
 
 export function FitnessPage() {
   const { data, run } = useWorkspace();
@@ -29,16 +30,7 @@ export function FitnessPage() {
   const selectedWorkouts = recentWorkouts.filter((item) => item.workout_date === selectedDate);
   const startWorkout = async () => {
     if (!template) return;
-    const workout = await run(async () => {
-      const created = await api.create("workouts", { template_id: template.id, name: template.name, body_part: template.body_part, workout_date: localDate(), status: "in_progress", started_at: new Date().toISOString() });
-      for (const [index, exercise] of templateExercises.entries()) {
-        const actual = await api.create("workoutExercises", { workout_id: created.id, name: exercise.name, sort_order: index });
-        for (let set = 1; set <= Number(exercise.target_sets || 1); set += 1) {
-          await api.create("workoutSets", { workout_exercise_id: actual.id, set_number: set, reps: exercise.target_reps, weight: exercise.target_weight, completed: 0 });
-        }
-      }
-      return created;
-    });
+    const workout = await beginWorkoutFromTemplate(template, data, run);
     start({ title: template.name, source: "fitness", ref_type: "workout", ref_id: workout.id });
   };
   const activeTimer = data.timeEntries.find((entry) => !entry.ended_at) ?? null;

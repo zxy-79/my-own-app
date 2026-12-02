@@ -1,13 +1,21 @@
 import { useMemo, useState } from "react";
-import { ArrowLeft, ArrowRight, CalendarBlank, Package, Pause, Play, Plus, Trash } from "@phosphor-icons/react";
+import { ArrowLeft, ArrowRight, CalendarBlank, Check, Package, Pause, Play, Plus, Trash } from "@phosphor-icons/react";
 import { api } from "../api";
 import { useWorkspace } from "../WorkspaceContext";
 import { addDays, classNames, formatDate, formatDuration, localDate } from "../utils";
-import { Button, ConfirmDialog, EmptyState, Modal, PageHeader, Section } from "../components/ui";
+import { Button, ConfirmDialog, EmptyState, EntityForm, Modal, PageHeader, Section, type FieldDefinition } from "../components/ui";
 import { ModuleArtwork } from "../components/ModuleArtwork";
 import { useTimer, type TimerTarget } from "../components/TimerLayer";
+import { beginWorkoutFromTemplate, isoWeekday } from "../workout";
 
 const sourceLabels: Record<string, string> = { fitness: "健身", study: "学习", entertainment: "游戏", plan: "计划", manual: "手动" };
+
+const planFields: FieldDefinition[] = [
+  { name: "title", label: "事项名称", required: true, placeholder: "例如：整理咨询记录" },
+  { name: "plan_date", label: "日期", type: "date", required: true },
+  { name: "start_time", label: "开始时间", type: "time" },
+  { name: "priority", label: "优先级", type: "select", required: true, options: [{ value: "low", label: "低" }, { value: "medium", label: "普通" }, { value: "high", label: "高" }] },
+];
 
 type PlanRow = {
   key: string;
@@ -15,7 +23,10 @@ type PlanRow = {
   title: string;
   detail: string;
   done: boolean;
-  target: TimerTarget;
+  canComplete: boolean;
+  onComplete?: () => void;
+  onStart?: () => void;
+  target?: TimerTarget;
 };
 
 export function DayFlowPage() {
@@ -23,6 +34,7 @@ export function DayFlowPage() {
   const { start } = useTimer();
   const [selectedDate, setSelectedDate] = useState(localDate());
   const [manualOpen, setManualOpen] = useState(false);
+  const [planOpen, setPlanOpen] = useState(false);
   const [draft, setDraft] = useState({ start: "09:00", end: "09:30", title: "" });
   const [deleting, setDeleting] = useState<Record<string, any> | null>(null);
   const [packed, setPacked] = useState(false);
@@ -39,25 +51,41 @@ export function DayFlowPage() {
   );
   const totalMinutes = entries.reduce((sum, entry) => sum + Number(entry.minutes || 0), 0);
 
+  // 「删除」只是把这一行从当天的今日规划里藏起来，原始数据不动，随时可以恢复。
+  const hides: Record<string, string[]> = useMemo(() => data.settings.dayPlanHides ?? {}, [data.settings.dayPlanHides]);
+  const hiddenKeys = useMemo(() => new Set(hides[selectedDate] ?? []), [hides, selectedDate]);
+  const hideRow = (key: string) => run(() => api.saveSettings({
+    dayPlanHides: { ...hides, [selectedDate]: [...(hides[selectedDate] ?? []), key] },
+  }));
+  const restoreHidden = () => run(() => api.saveSettings({ dayPlanHides: { ...hides, [selectedDate]: [] } }));
+
   const plans: PlanRow[] = useMemo(() => {
     const rows: PlanRow[] = [];
     for (const item of data.planItems.filter((value) => value.plan_date === selectedDate)) {
+      const done = item.status === "done";
       rows.push({
         key: `plan-${item.id}`,
         module: "今日计划",
         title: item.display_title || item.title,
         detail: item.start_time ? `${item.start_time} 开始` : "待安排",
-        done: item.status === "done",
+        done,
+        canComplete: true,
+        onComplete: () => void run(() => (done ? api.reopenPlan(item.id) : api.completePlan(item.id))),
         target: { title: item.title, source: "plan", ref_type: "plan_item", ref_id: item.id },
       });
     }
     for (const workout of data.workouts.filter((value) => value.workout_date === selectedDate)) {
+      const done = workout.status === "completed";
       rows.push({
         key: `fitness-${workout.id}`,
         module: "健身",
         title: workout.name,
-        detail: workout.status === "completed" ? "已完成" : workout.status === "in_progress" ? "进行中" : "已安排",
-        done: workout.status === "completed",
+        detail: done ? "已完成" : workout.status === "in_progress" ? "进行中" : "已安排",
+        done,
+        canComplete: true,
+        onComplete: () => void run(() => api.update("workouts", workout.id, done
+          ? { status: "planned", completed_at: null }
+          : { status: "completed", completed_at: new Date().toISOString() })),
         target: { title: workout.name, source: "fitness", ref_type: "workout", ref_id: workout.id },
       });
     }
@@ -67,7 +95,8 @@ export function DayFlowPage() {
         module: "学习",
         title: `学习 · ${log.subject}`,
         detail: log.minutes ? `已学 ${formatDuration(log.minutes)}` : "还没有记时长",
-        done: Boolean(log.minutes),
+        done: false,
+        canComplete: false,
         target: { title: `学习 · ${log.subject}`, source: "study", ref_type: "study_log", ref_id: log.id },
       });
     }
@@ -79,14 +108,35 @@ export function DayFlowPage() {
           title: game.name,
           detail: game.status === "wishlist" ? "想玩（还没开始）" : game.status === "paused" ? "暂停中" : "进行中",
           done: false,
+          canComplete: true,
+          onComplete: () => void run(() => api.update("entertainmentItems", game.id, { status: "completed", completed_date: localDate() })),
           target: { title: game.name, source: "entertainment", ref_type: "entertainment_item", ref_id: game.id },
         });
       }
     }
-    return rows;
-  }, [data.planItems, data.workouts, data.studyLogs, data.entertainmentItems, selectedDate, isToday]);
+    // 训练模板按「计划星期」匹配当天，已经排过同名模板训练的不再重复列出。
+    const weekday = isoWeekday(selectedDate);
+    for (const template of data.workoutTemplates.filter((value) => Number(value.weekday) === weekday)) {
+      const scheduled = data.workouts.some((workout) => workout.workout_date === selectedDate && workout.template_id === template.id);
+      if (scheduled) continue;
+      rows.push({
+        key: `template-${template.id}`,
+        module: "健身 · 计划",
+        title: template.name,
+        detail: template.body_part ? `按模板安排 · ${template.body_part}` : "按模板安排",
+        done: false,
+        canComplete: false,
+        onStart: async () => {
+          const workout = await beginWorkoutFromTemplate(template, data, run);
+          start({ title: template.name, source: "fitness", ref_type: "workout", ref_id: workout.id });
+        },
+      });
+    }
+    return rows.filter((row) => !hiddenKeys.has(row.key));
+  }, [data, selectedDate, isToday, hiddenKeys, run, start]);
 
   const completedPlans = plans.filter((row) => row.done).length;
+  const hiddenCount = hiddenKeys.size;
 
   const recentDays = useMemo(() => Array.from({ length: 30 }, (_, index) => {
     const date = addDays(today, -index);
@@ -176,33 +226,71 @@ export function DayFlowPage() {
           <button type="button" className="dayflow-add" onClick={() => setManualOpen(true)}><Plus size={14} />手动补记一段时间</button>
         </Section>
 
-        <Section title="今日规划" description="来自各模块的今日安排，点行尾开始计时">
+        <Section
+          title="今日规划"
+          description="来自各模块的今日安排，点行尾开始计时"
+          action={<Button variant="secondary" size="sm" onClick={() => setPlanOpen(true)}><Plus size={14} />添加规划</Button>}
+        >
           {plans.length ? (
             <div className="dayflow-list">
               {plans.map((row) => {
-                const running = active && active.ref_id === row.target.ref_id && active.source === row.target.source;
+                const running = Boolean(active && row.target && active.ref_id === row.target.ref_id && active.source === row.target.source);
                 return (
                   <div className={classNames("dayflow-plan", row.done && "is-done", running && "is-running")} key={row.key}>
+                    {row.canComplete ? (
+                      <span className="dayflow-reveal dayflow-reveal-left">
+                        <button
+                          type="button"
+                          className={classNames("dayflow-complete", row.done && "is-done")}
+                          title={row.done ? `取消完成 ${row.title}` : `完成 ${row.title}`}
+                          aria-label={row.done ? `取消完成 ${row.title}` : `完成 ${row.title}`}
+                          aria-pressed={row.done}
+                          onClick={row.onComplete}
+                        >
+                          {row.done ? <Check size={11} weight="bold" /> : null}
+                        </button>
+                      </span>
+                    ) : null}
                     <div className="dayflow-plan-copy">
                       <strong>{row.title}</strong>
                       <small>{row.module} · {row.detail}</small>
                     </div>
-                    {row.done ? (
-                      <span className="dayflow-done-mark">已完成</span>
-                    ) : running ? (
+                    {running ? (
                       <span className="dayflow-running"><Pause size={12} weight="fill" />计时中</span>
+                    ) : row.done ? (
+                      <span className="dayflow-done-mark">已完成</span>
                     ) : (
-                      <button type="button" className="dayflow-start" title={`开始 ${row.title}`} aria-label={`开始 ${row.title}`} onClick={() => start(row.target)}>
+                      <button
+                        type="button"
+                        className="dayflow-start"
+                        title={`开始 ${row.title}`}
+                        aria-label={`开始 ${row.title}`}
+                        onClick={() => (row.onStart ? void row.onStart() : row.target && start(row.target))}
+                      >
                         <Play size={12} weight="fill" />
                       </button>
                     )}
+                    <span className="dayflow-reveal dayflow-reveal-right">
+                      <button
+                        type="button"
+                        className="dayflow-remove"
+                        title={`从今日规划里隐藏 ${row.title}`}
+                        aria-label={`从今日规划里隐藏 ${row.title}`}
+                        onClick={() => void hideRow(row.key)}
+                      >
+                        <Trash size={13} />
+                      </button>
+                    </span>
                   </div>
                 );
               })}
             </div>
           ) : (
-            <EmptyState title="这一天还没有规划" description="去今日计划添加，或在这里直接补一条。" action={<Button variant="secondary" onClick={() => void run(() => api.create("planItems", { title: "新的规划", plan_date: selectedDate, priority: "medium" }))}>加一条规划</Button>} />
+            <EmptyState title="这一天还没有规划" description="点右上角添加一条，或去今日计划里安排。" action={<Button variant="secondary" onClick={() => setPlanOpen(true)}>添加规划</Button>} />
           )}
+          {hiddenCount ? (
+            <button type="button" className="dayflow-restore" onClick={() => void restoreHidden()}>已隐藏 {hiddenCount} 条 · 恢复</button>
+          ) : null}
         </Section>
       </div>
 
@@ -239,6 +327,18 @@ export function DayFlowPage() {
             <Button onClick={() => void addManualEntry()}><CalendarBlank size={16} />保存这段</Button>
           </footer>
         </div>
+      </Modal>
+
+      <Modal open={planOpen} title="添加规划" description="会写进这一天的今日计划，两边看到的是同一份数据。" onClose={() => setPlanOpen(false)}>
+        <EntityForm
+          fields={planFields}
+          initial={{ plan_date: selectedDate, priority: "medium" }}
+          onCancel={() => setPlanOpen(false)}
+          onSubmit={async (values) => {
+            await run(() => api.create("planItems", values));
+            setPlanOpen(false);
+          }}
+        />
       </Modal>
 
       <ConfirmDialog

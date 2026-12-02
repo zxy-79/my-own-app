@@ -1237,3 +1237,9 @@
 .neo-shell .dayflow-manual input { border: 1.5px solid var(--neo-ink); border-radius: 1px; background: var(--neo-paper); }
 .neo-shell .dayflow-day.active { background: var(--neo-accent-soft); }
 .neo-shell .dayflow-add { border-radius: 1px; }
+
+/* ---- 今日规划行内操作：neo 硬边框 --------------------------------------- */
+.neo-shell .dayflow-complete { border: 1.5px solid var(--neo-ink); border-radius: 0; color: var(--neo-ink); }
+.neo-shell .dayflow-complete.is-done { background: var(--neo-accent); }
+.neo-shell .dayflow-remove { border-radius: 1px; }
+.neo-shell .dayflow-restore { border-radius: 1px; border: 1.5px dashed var(--neo-ink); }
