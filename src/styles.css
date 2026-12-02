@@ -2114,9 +2114,21 @@ button.application-status { cursor: pointer; }
 .dayflow-entry-copy strong { color: var(--text); font-size: 12px; font-weight: 560; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dayflow-entry-copy small { color: var(--text-faint); font-size: 10px; }
 .dayflow-duration { flex: 0 0 auto; color: var(--text-soft); font-size: 10.5px; font-variant-numeric: tabular-nums; }
-.dayflow-entry .dayflow-remove { flex: 0 0 auto; width: 20px; height: 20px; display: grid; place-items: center; border: 0; border-radius: 6px; background: transparent; color: var(--text-faint); cursor: pointer; opacity: 0; transition: opacity 140ms ease, color 140ms ease; }
-.dayflow-entry:hover .dayflow-remove, .dayflow-entry .dayflow-remove:focus-visible { opacity: 1; }
-.dayflow-entry .dayflow-remove:hover { color: var(--danger); background: var(--danger-soft); }
+
+.dayflow-entry-actions { position: relative; flex: 0 0 auto; }
+.dayflow-entry-menu-btn { width: 22px; height: 22px; display: grid; place-items: center; border: 0; border-radius: 6px; background: transparent; color: var(--text-faint); cursor: pointer; opacity: 0; transition: opacity 140ms ease, color 140ms ease, background 140ms ease; }
+.dayflow-entry:hover .dayflow-entry-menu-btn,
+.dayflow-entry.is-menu-open .dayflow-entry-menu-btn,
+.dayflow-entry-menu-btn:focus-visible { opacity: 1; }
+.dayflow-entry-menu-btn:hover { background: var(--surface-muted); color: var(--text); }
+.dayflow-entry-menu { position: absolute; right: 0; top: 26px; z-index: var(--z-menu); min-width: 122px; display: grid; gap: 1px; padding: 5px; border: 1px solid var(--glass-rim); border-radius: var(--radius-inset); background: var(--popover-bg); box-shadow: var(--glass-sheen), var(--shadow-glass); animation: menu-in 160ms var(--spring); transform-origin: top right; }
+.dayflow-entry-menu button { display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 8px; border: 0; border-radius: var(--radius-chip); background: transparent; color: var(--text); font-size: 11.5px; text-align: left; cursor: pointer; }
+.dayflow-entry-menu button:hover { background: var(--accent-soft); }
+.dayflow-entry-menu button.danger { color: var(--danger); }
+.dayflow-entry-menu button.danger:hover { background: var(--danger-soft); }
+.dayflow-manual-duration { grid-column: 1 / -1; margin: 0; color: var(--text-soft); font-size: 11.5px; }
+
+
 .dayflow-add { width: 100%; min-height: 30px; margin-top: 6px; display: flex; align-items: center; justify-content: center; gap: 5px; border: 1px dashed var(--border); border-radius: var(--radius-chip); background: transparent; color: var(--text-soft); font-size: 11px; cursor: pointer; }
 .dayflow-add:hover { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-deep); }
 .dayflow-plan { display: flex; align-items: center; gap: 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-inset); background: var(--surface-sheet); transition: border-color var(--motion-control) ease, background var(--motion-control) ease; }

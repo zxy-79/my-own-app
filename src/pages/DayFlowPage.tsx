@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ArrowLeft, ArrowRight, CalendarBlank, Check, Package, Pause, Play, Plus, Trash } from "@phosphor-icons/react";
+import { ArrowLeft, ArrowRight, CalendarBlank, Check, DotsThree, Package, Pause, PencilSimple, Play, Plus, Trash } from "@phosphor-icons/react";
 import { api } from "../api";
 import { useWorkspace } from "../WorkspaceContext";
 import { addDays, classNames, formatDate, formatDuration, localDate } from "../utils";
@@ -38,6 +38,9 @@ export function DayFlowPage() {
   const [manualOpen, setManualOpen] = useState(false);
   const [planOpen, setPlanOpen] = useState(false);
   const [draft, setDraft] = useState({ start: "09:00", end: "09:30", title: "" });
+  const [entryMenu, setEntryMenu] = useState<string | null>(null);
+  const [editingEntry, setEditingEntry] = useState<Record<string, any> | null>(null);
+  const [entryDraft, setEntryDraft] = useState({ title: "", start: "09:00", end: "09:30" });
   const [deleting, setDeleting] = useState<Record<string, any> | null>(null);
   const [packed, setPacked] = useState(false);
 
@@ -178,25 +181,38 @@ export function DayFlowPage() {
   const addManualEntry = async () => {
     const title = draft.title.trim();
     if (!title) return;
-    const startedAt = new Date(`${selectedDate}T${draft.start}:00`);
-    let endedAt = new Date(`${selectedDate}T${draft.end}:00`);
-    let crossesMidnight = false;
-    if (endedAt <= startedAt) {
-      endedAt = new Date(endedAt.getTime() + 24 * 60 * 60 * 1000);
-      crossesMidnight = true;
-    }
-    const minutes = Math.max(1, Math.round((endedAt.getTime() - startedAt.getTime()) / 60_000));
+    const range = resolveRange(selectedDate, draft.start, draft.end);
     await run(() => api.create("timeEntries", {
       entry_date: selectedDate,
       title,
       source: "manual",
-      started_at: startedAt.toISOString(),
-      ended_at: endedAt.toISOString(),
-      minutes,
-      crosses_midnight: crossesMidnight ? 1 : 0,
+      started_at: range.startedAt.toISOString(),
+      ended_at: range.endedAt.toISOString(),
+      minutes: range.minutes,
+      crosses_midnight: range.crossesMidnight ? 1 : 0,
     }));
     setDraft({ start: "09:00", end: "09:30", title: "" });
     setManualOpen(false);
+  };
+
+  const openEntryEditor = (entry: Record<string, any>) => {
+    setEntryMenu(null);
+    setEditingEntry(entry);
+    setEntryDraft({ title: entry.title ?? "", start: toTimeInput(entry.started_at), end: toTimeInput(entry.ended_at) });
+  };
+
+  const saveEntry = async () => {
+    if (!editingEntry) return;
+    const range = resolveRange(editingEntry.entry_date, entryDraft.start, entryDraft.end);
+    const title = entryDraft.title.trim() || editingEntry.title;
+    await run(() => api.update("timeEntries", editingEntry.id, {
+      title,
+      started_at: range.startedAt.toISOString(),
+      ended_at: range.endedAt.toISOString(),
+      minutes: range.minutes,
+      crosses_midnight: range.crossesMidnight ? 1 : 0,
+    }));
+    setEditingEntry(null);
   };
 
   return (
@@ -228,7 +244,7 @@ export function DayFlowPage() {
           {entries.length ? (
             <div className="dayflow-list">
               {entries.map((entry) => (
-                <article className="dayflow-entry" key={entry.id}>
+                <article className={classNames("dayflow-entry", entryMenu === entry.id && "is-menu-open")} key={entry.id}>
                   <span className="dayflow-time">{clock(entry.started_at)}–{clock(entry.ended_at)}</span>
                   <div className="dayflow-entry-copy">
                     <strong>{entry.title}</strong>
@@ -239,7 +255,25 @@ export function DayFlowPage() {
                     </small>
                   </div>
                   <span className="dayflow-duration">{formatDuration(entry.minutes)}</span>
-                  <button type="button" className="dayflow-remove" title="移到回收站" onClick={() => setDeleting(entry)}><Trash size={14} /></button>
+                  <div className="dayflow-entry-actions">
+                    <button
+                      type="button"
+                      className="dayflow-entry-menu-btn"
+                      title="更多操作"
+                      aria-haspopup="menu"
+                      aria-expanded={entryMenu === entry.id}
+                      aria-label={`${entry.title} 的更多操作`}
+                      onClick={() => setEntryMenu(entryMenu === entry.id ? null : entry.id)}
+                    >
+                      <DotsThree size={16} weight="bold" />
+                    </button>
+                    {entryMenu === entry.id ? (
+                      <div className="dayflow-entry-menu" role="menu">
+                        <button type="button" role="menuitem" onClick={() => openEntryEditor(entry)}><PencilSimple size={14} />编辑</button>
+                        <button type="button" role="menuitem" className="danger" onClick={() => { setEntryMenu(null); setDeleting(entry); }}><Trash size={14} />删除</button>
+                      </div>
+                    ) : null}
+                  </div>
                 </article>
               ))}
             </div>
@@ -352,6 +386,24 @@ export function DayFlowPage() {
         </div>
       </Modal>
 
+      <Modal
+        open={Boolean(editingEntry)}
+        title="编辑这段进度"
+        description={editingEntry ? `${formatDate(editingEntry.entry_date)} · 只改这条记录，不影响来源模块` : ""}
+        onClose={() => setEditingEntry(null)}
+      >
+        <div className="dayflow-manual">
+          <label className="dayflow-manual-title"><span>做了什么</span><input value={entryDraft.title} placeholder="例如：整理笔记" onChange={(event) => setEntryDraft({ ...entryDraft, title: event.target.value })} /></label>
+          <label><span>开始</span><input type="time" value={entryDraft.start} onChange={(event) => setEntryDraft({ ...entryDraft, start: event.target.value })} /></label>
+          <label><span>结束</span><input type="time" value={entryDraft.end} onChange={(event) => setEntryDraft({ ...entryDraft, end: event.target.value })} /></label>
+          <p className="dayflow-manual-duration">时长 {formatDuration(rangeMinutes(entryDraft.start, entryDraft.end))}{isCrossDay(entryDraft.start, entryDraft.end) ? " · 跨天" : ""}</p>
+          <footer className="modal-actions">
+            <Button variant="ghost" onClick={() => setEditingEntry(null)}>取消</Button>
+            <Button onClick={() => void saveEntry().catch(() => undefined)}>保存</Button>
+          </footer>
+        </div>
+      </Modal>
+
       <Modal open={planOpen} title="添加规划" description="会写进这一天的今日计划，两边看到的是同一份数据。" onClose={() => setPlanOpen(false)}>
         <EntityForm
           fields={planFields}
@@ -391,4 +443,32 @@ function clock(value?: string | null): string {
 function clockNow(): string {
   const now = new Date();
   return `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+}
+
+/** ISO 时间 → <input type="time"> 需要的 HH:mm。 */
+function toTimeInput(value?: string | null): string {
+  if (!value) return "09:00";
+  const date = new Date(value);
+  return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+}
+
+function isCrossDay(start: string, end: string): boolean {
+  return end <= start;
+}
+
+/** 按当天日期把 HH:mm 折成起止时刻；结束不晚于开始就算跨到第二天。 */
+function resolveRange(date: string, start: string, end: string) {
+  const startedAt = new Date(`${date}T${start}:00`);
+  let endedAt = new Date(`${date}T${end}:00`);
+  const crossesMidnight = endedAt <= startedAt;
+  if (crossesMidnight) endedAt = new Date(endedAt.getTime() + 24 * 60 * 60 * 1000);
+  const minutes = Math.max(1, Math.round((endedAt.getTime() - startedAt.getTime()) / 60_000));
+  return { startedAt, endedAt, minutes, crossesMidnight };
+}
+
+function rangeMinutes(start: string, end: string): number {
+  const s = new Date(`2000-01-01T${start}:00`);
+  let e = new Date(`2000-01-01T${end}:00`);
+  if (e <= s) e = new Date(e.getTime() + 24 * 60 * 60 * 1000);
+  return Math.max(1, Math.round((e.getTime() - s.getTime()) / 60_000));
 }
