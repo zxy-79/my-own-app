@@ -11,7 +11,8 @@ createRoot(document.getElementById("mobile-root")!).render(
 
 // 离线壳：只有在 https 或 localhost 下 serviceWorker 才可用
 if ("serviceWorker" in navigator) {
+  const base = import.meta.env.BASE_URL || "/";
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("/mobile-sw.js", { scope: "/" }).catch(() => undefined);
+    navigator.serviceWorker.register(`${base}mobile-sw.js`, { scope: base }).catch(() => undefined);
   });
 }

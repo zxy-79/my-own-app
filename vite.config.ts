@@ -3,6 +3,8 @@ import react from "@vitejs/plugin-react";
 import process from "node:process";
 
 export default defineConfig({
+  // GitHub Pages 部署在 /仓库名/ 下，用 VITE_BASE 覆盖
+  base: process.env.VITE_BASE || "/",
   plugins: [react()],
   server: {
     host: "127.0.0.1",

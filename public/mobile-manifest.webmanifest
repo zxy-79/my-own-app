@@ -2,14 +2,14 @@
   "name": "木子 · 今日",
   "short_name": "木子",
   "description": "手机端的今日规划与今日进度，离线可用",
-  "start_url": "/mobile.html",
-  "scope": "/",
+  "start_url": "./mobile.html",
+  "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#eef3f5",
   "theme_color": "#34788d",
   "icons": [
-    { "src": "/assets/neo/muzi-app-icon-v1.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "/assets/neo/muzi-app-icon-v1.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "./assets/neo/muzi-app-icon-v1.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./assets/neo/muzi-app-icon-v1.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }
