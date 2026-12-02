@@ -960,6 +960,11 @@ input[type="checkbox"] { accent-color: var(--accent); width: 14px; height: 14px;
 
 .section { padding: 18px 20px; border-radius: var(--radius-panel); }
 .section + .section { margin-top: 14px; }
+/* 行内「更多」菜单向下展开时会越过分区边界：每个分区都带 backdrop-filter，
+   各自形成独立层叠上下文，后一个分区（例如当日复盘）因此会盖住前一个分区里
+   展开的菜单。菜单打开时把所在分区提到兄弟分区之上（仍低于顶栏的 --z-toolbar），
+   菜单就能完整显示。 */
+.section:has(.row-menu) { position: relative; z-index: 2; }
 
 .plan-toolbar, .diet-toolbar, .entertainment-toolbar, .consult-action-strip,
 .dashboard-command-strip, .nutrition-strip, .media-kpis, .project-tabs {
