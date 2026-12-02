@@ -62,14 +62,33 @@ describe("day flow timer", () => {
     const other = await create("planItems", { title: "写周报", plan_date: "2026-08-02" });
 
     await app.inject({ method: "POST", url: "/api/timer/start", payload: { title: "整理笔记", source: "plan", ref_type: "plan_item", ref_id: plan.id } });
+    let data = await state();
+    expect(data.planItems.find((item: any) => item.id === plan.id).status).toBe("doing");
+
     const conflict = await app.inject({ method: "POST", url: "/api/timer/start", payload: { title: "写周报", source: "plan", ref_type: "plan_item", ref_id: other.id } });
     expect(conflict.statusCode).toBe(409);
     expect(conflict.json().error.code).toBe("TIMER_ACTIVE");
 
     await app.inject({ method: "POST", url: "/api/timer/finish", payload: { mode: "stop" } });
-    const data = await state();
+    data = await state();
     expect(data.planItems.find((item: any) => item.id === plan.id).status).toBe("done");
     expect(data.planItems.find((item: any) => item.id === other.id).status).toBe("todo");
+  });
+
+  it("keeps the plan item pending after pausing, then completes on stop", async () => {
+    const plan = await create("planItems", { title: "写周报", plan_date: "2026-08-02", start_time: "09:00" });
+    await app.inject({ method: "POST", url: "/api/timer/start", payload: { title: "写周报", source: "plan", ref_type: "plan_item", ref_id: plan.id } });
+    await app.inject({ method: "POST", url: "/api/timer/finish", payload: { mode: "pause" } });
+
+    let data = await state();
+    expect(data.planItems.find((item: any) => item.id === plan.id).status).toBe("todo");
+    expect(data.timeEntries[0].ended_at).toBeTruthy();
+
+    await app.inject({ method: "POST", url: "/api/timer/start", payload: { title: "写周报", source: "plan", ref_type: "plan_item", ref_id: plan.id } });
+    await app.inject({ method: "POST", url: "/api/timer/finish", payload: { mode: "stop" } });
+    data = await state();
+    expect(data.planItems.find((item: any) => item.id === plan.id).status).toBe("done");
+    expect(data.timeEntries).toHaveLength(2);
   });
 
   it("packs a day into a summary that can be read back", async () => {

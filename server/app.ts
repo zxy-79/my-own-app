@@ -235,6 +235,11 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   // 开始计时时把来源模块推进到"进行中"。
   const applyTimerStart = (source: string, refId: string, now: string) => {
     if (!refId) return;
+    if (source === "plan") {
+      const item = safeSource("planItems", refId);
+      if (item && item.status !== "done") store.update("planItems", refId, { status: "doing" });
+      return;
+    }
     if (source === "fitness") {
       const workout = safeSource("workouts", refId);
       if (workout) store.update("workouts", refId, { status: "in_progress", started_at: workout.started_at ?? now });
@@ -264,9 +269,14 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
       else store.update("entertainmentItems", refId, { status: "completed", completed_date: localDate() });
       return;
     }
-    if (entry.source === "plan" && mode === "stop") {
+    if (entry.source === "plan") {
       const item = safeSource("planItems", refId);
       if (!item) return;
+      if (mode === "pause") {
+        // 暂停只是停下来，不该继续显示进行中；下次开始会重新算一段时间。
+        if (item.status === "doing") store.update("planItems", refId, { status: "todo" });
+        return;
+      }
       store.update("planItems", refId, { status: "done", completed_at: new Date().toISOString() });
       syncSource(item, "complete");
     }
