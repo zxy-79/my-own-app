@@ -46,6 +46,7 @@ export function AppLayout() {
   const { data, saveNow, saveStatus } = useWorkspace();
   const location = useLocation();
   const [collapsed, setCollapsed] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
   const [exitState, setExitState] = useState<"idle" | "saving" | "done" | "error">("idle");
@@ -70,6 +71,9 @@ export function AppLayout() {
     document.addEventListener("keydown", handler);
     return () => document.removeEventListener("keydown", handler);
   }, []);
+
+  // 手机上点完导航就自动收起抽屉。
+  useEffect(() => { setMobileNavOpen(false); }, [location.pathname]);
 
   // 环境层视差：滚动时让背景以极低速率位移，玻璃背后才有东西可折射。
   // 只写一个 CSS 变量并由合成层处理，不触发 React 重渲染。
@@ -131,7 +135,8 @@ export function AppLayout() {
     >
       {appearance === "liquid" ? <AmbientEnvironment scene={ambientScene} /> : appearance === "notebook" ? <NotebookEnvironment /> : null}
       <a className="skip-link" href="#main-content">跳到主要内容</a>
-      <aside className="sidebar glass-regular">
+      {mobileNavOpen ? <div className="sidebar-backdrop" role="presentation" onClick={() => setMobileNavOpen(false)} /> : null}
+      <aside className={classNames("sidebar", "glass-regular", mobileNavOpen && "is-open")}>
         <div className="brand"><div className="brand-mark" aria-hidden="true"><img src={appearance === "neo" ? "/assets/neo/muzi-app-icon-brand.png" : "/assets/brand/muzi-mark.svg"} alt="" draggable={false} /></div><div className="brand-copy"><strong>木子工作台</strong><span>本地个人空间</span></div>{appearance === "neo" ? <span className="brand-edition">NEO / PERSONAL CONTROL DESK</span> : null}</div>
         <Button className="quick-create" onClick={() => setQuickOpen(true)}><Plus size={18} />快速新增</Button>
         <SidebarNav appearance={appearance} />
@@ -142,7 +147,7 @@ export function AppLayout() {
       <div className="app-main">
         <header className="topbar glass-clear">
           <div className="topbar-left">
-            <IconButton label={collapsed ? "展开导航" : "收起导航"} onClick={() => setCollapsed((value) => !value)}><SidebarSimple size={20} /></IconButton>
+            <IconButton label={mobileNavOpen ? "收起导航" : collapsed ? "展开导航" : "收起导航"} onClick={() => { if (window.matchMedia("(max-width: 760px)").matches) setMobileNavOpen((value) => !value); else setCollapsed((value) => !value); }}><SidebarSimple size={20} /></IconButton>
             <span className="toolbar-page-icon" data-tone={currentPage.tone} aria-hidden="true"><ModuleArtwork module={currentPage.module} /></span>
             <div className="toolbar-context"><strong>{currentPage.label}</strong><span>{new Intl.DateTimeFormat("zh-CN", { month: "long", day: "numeric", weekday: "long" }).format(new Date())}</span></div>
             {appearance === "neo" ? <span className="topbar-index">{currentPage.index} / 11</span> : null}

@@ -2315,3 +2315,85 @@ button.application-status { cursor: pointer; }
   .game-grid, .history-table, .meal-columns { grid-template-columns: 1fr; }
   .consult-grid, .fitness-grid, .settings-grid { gap: 12px; }
 }
+
+/* --- 15. 手机竖屏（≤760px） ---------------------------------------------- */
+@media (max-width: 760px) {
+  /* 桌面版给 body 定了 1024px 最小宽度，手机上要放开，否则整页会被缩小 */
+  body { min-width: 0; }
+  .app-shell, .app-shell.sidebar-collapsed { grid-template-columns: minmax(0, 1fr); }
+  .app-main { min-width: 0; overflow-x: hidden; }
+
+  /* 侧栏改成抽屉：默认藏在屏幕外，点顶栏按钮滑出 */
+  .sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: calc(var(--z-modal) - 10);
+    width: min(280px, 86vw);
+    height: 100dvh;
+    margin: 0;
+    padding: 14px 12px calc(14px + env(safe-area-inset-bottom));
+    border-radius: 0 var(--radius-glass) var(--radius-glass) 0;
+    transform: translateX(-104%);
+    transition: transform var(--motion-panel) var(--spring);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .sidebar.is-open { transform: none; }
+  .sidebar-backdrop { position: fixed; inset: 0; z-index: calc(var(--z-modal) - 11); background: rgba(10, 20, 26, .45); }
+  .nav-link { min-height: 42px; }
+
+  /* 顶栏瘦身：只留菜单、标题、搜索 */
+  .topbar { top: 6px; margin: 8px 10px 0; height: 54px; padding: 6px 8px; }
+  .toolbar-page-icon, .topbar-create, .manual-save, .save-exit, .save-indicator, .topbar-index { display: none; }
+  .search-trigger { width: 36px; padding: 0; justify-content: center; }
+  .search-trigger span, .search-trigger kbd { display: none; }
+
+  .page-container { padding: 12px 10px calc(96px + env(safe-area-inset-bottom)); }
+  .page-header { padding: 16px 14px; gap: 12px; flex-wrap: wrap; }
+  .page-header h1 { font-size: 22px; }
+  .page-actions { width: 100%; }
+  .page-actions .button { flex: 1; justify-content: center; }
+
+  .section { padding: 14px 12px; }
+  .section-header { flex-wrap: wrap; gap: 10px; }
+
+  /* 今日进程：左右两栏改成上下 */
+  .dayflow-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .dayflow-toolbar { padding: 8px 10px; gap: 8px; }
+  .dayflow-stats { gap: 10px; }
+  .dayflow-time { min-width: 78px; font-size: 10.5px; }
+  .dayflow-entry, .dayflow-plan { padding: 10px; }
+  /* 触屏没有悬停：操作键常显，点击区域加大 */
+  .dayflow-reveal { width: 22px; opacity: 1; margin-inline: 5px; }
+  .dayflow-start { width: 26px; height: 26px; opacity: .6; }
+  .dayflow-entry-menu-btn { opacity: 1; }
+  .dayflow-recent { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+  .dayflow-manual { grid-template-columns: 1fr; padding: 14px 14px 2px; }
+
+  /* 今日计划行：收成两列，藏掉优先级徽标 */
+  .plan-table-row { grid-template-columns: 22px 58px minmax(0, 1fr) auto; gap: 8px; padding: 0 2px; }
+  .plan-table-row > .badge { display: none; }
+
+  /* 首页与各模块列表一律单列 */
+  .dashboard-grid, .dashboard-pulse, .summary-grid, .settings-grid, .application-grid,
+  .game-grid, .consult-grid, .fitness-grid, .meal-columns, .study-logs, .media-analytics-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .overview-strip { flex-wrap: wrap; row-gap: 8px; }
+  .dashboard-command-strip { overflow-x: auto; }
+  .application-stats, .study-stat { flex-wrap: wrap; gap: 12px; }
+  .application-filters { margin-left: 0; }
+
+  .modal { width: calc(100vw - 20px); max-height: 88dvh; overflow-y: auto; border-radius: var(--radius-panel); }
+  .modal-header { padding: 14px 16px; }
+  .form-grid { grid-template-columns: minmax(0, 1fr); }
+  .form-field-wide { grid-column: auto; }
+
+  .floating-timer { left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); min-width: 0; max-width: none; }
+}
+
+@media (max-width: 420px) {
+  .page-header h1 { font-size: 19px; }
+  .dayflow-time { min-width: 68px; }
+  .dayflow-stats span:nth-child(3) { display: none; }
+}
