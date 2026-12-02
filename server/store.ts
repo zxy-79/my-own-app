@@ -61,6 +61,32 @@ export class AppStore {
     return this.get(name, id, true);
   }
 
+  /** 用给定的 id 插入或更新一行，供手机端导入使用（保留客户端的 id 与时间戳）。 */
+  upsert(name: CollectionName, input: Entity): Entity {
+    const definition = collectionDefinitions[name];
+    const id = String(input.id ?? "");
+    if (!id) throw new ValidationError("缺少 id");
+    const clean = this.sanitize(name, input);
+    const now = new Date().toISOString();
+    const createdAt = typeof input.created_at === "string" ? input.created_at : now;
+    const updatedAt = typeof input.updated_at === "string" ? input.updated_at : now;
+    const deletedAt = input.deleted ? now : null;
+    const existing = this.manager.db.prepare(`SELECT id FROM ${definition.table} WHERE id = ?`).get(id) as { id?: string } | undefined;
+    if (existing) {
+      const payload: Entity = { ...clean, updated_at: updatedAt, deleted_at: deletedAt };
+      const columns = Object.keys(payload);
+      this.manager.db
+        .prepare(`UPDATE ${definition.table} SET ${columns.map((column) => `${column} = ?`).join(", ")} WHERE id = ?`)
+        .run(...columns.map((column) => payload[column] ?? null), id);
+      return this.get(name, id, true);
+    }
+    const row: Entity = { id, ...clean, created_at: createdAt, updated_at: updatedAt, deleted_at: deletedAt };
+    const columns = Object.keys(row);
+    this.manager.db
+      .prepare(`INSERT INTO ${definition.table} (${columns.join(", ")}) VALUES (${columns.map(() => "?").join(", ")})`)
+      .run(...columns.map((column) => row[column] ?? null));
+    return this.get(name, id, true);
+  }
   softDelete(name: CollectionName, id: string): Entity {
     const definition = collectionDefinitions[name];
     const row = this.get(name, id);

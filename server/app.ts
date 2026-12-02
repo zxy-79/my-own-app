@@ -353,6 +353,61 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     return { data: updated };
   });
 
+  // 手机端每晚导出的当天数据：按 id 合并进电脑的数据库，重复导入不会翻倍。
+  app.post("/api/import/mobile", async (request) => {
+    const body = z.object({
+      version: z.number().optional(),
+      date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      exportedAt: z.string().optional(),
+      plans: z.array(z.record(z.string(), z.unknown())).default([]),
+      entries: z.array(z.record(z.string(), z.unknown())).default([]),
+    }).parse(request.body ?? {});
+
+    let plans = 0;
+    for (const plan of body.plans) {
+      const id = String(plan.id ?? "");
+      if (!id) continue;
+      store.upsert("planItems", {
+        id,
+        title: String(plan.title ?? ""),
+        plan_date: String(plan.plan_date ?? body.date),
+        start_time: plan.start_time ? String(plan.start_time) : null,
+        priority: String(plan.priority ?? "medium"),
+        status: String(plan.status ?? "todo"),
+        completed_at: plan.completed_at ? String(plan.completed_at) : null,
+        notes: plan.notes ? String(plan.notes) : "",
+        created_at: plan.created_at,
+        updated_at: plan.updated_at,
+        deleted: plan.deleted ? 1 : 0,
+      });
+      plans += 1;
+    }
+
+    let entries = 0;
+    for (const entry of body.entries) {
+      const id = String(entry.id ?? "");
+      if (!id) continue;
+      store.upsert("timeEntries", {
+        id,
+        entry_date: String(entry.entry_date ?? body.date),
+        title: String(entry.title ?? ""),
+        source: String(entry.source ?? "manual"),
+        ref_type: entry.ref_id ? "mobile" : "",
+        ref_id: entry.ref_id ? String(entry.ref_id) : "",
+        started_at: String(entry.started_at ?? ""),
+        ended_at: entry.ended_at ? String(entry.ended_at) : null,
+        minutes: entry.minutes === null || entry.minutes === undefined ? null : Number(entry.minutes),
+        crosses_midnight: entry.crosses_midnight ? 1 : 0,
+        notes: entry.notes ? String(entry.notes) : "",
+        created_at: entry.created_at,
+        updated_at: entry.updated_at,
+        deleted: entry.deleted ? 1 : 0,
+      });
+      entries += 1;
+    }
+
+    return { data: { date: body.date, plans, entries } };
+  });
   app.post("/api/day-summaries/:date", async (request) => {
     const { date } = request.params as { date: string };
     const entries = store.list("timeEntries").filter((entry) => entry.entry_date === date);
