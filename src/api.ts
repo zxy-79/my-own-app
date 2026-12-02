@@ -12,6 +12,8 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
     headers: init?.body ? { "Content-Type": "application/json", ...init.headers } : init?.headers,
   });
   if (!response.ok) {
+    // 会话过期或未登录时，通知上层回到登录页
+    if (response.status === 401) window.dispatchEvent(new Event("muzi:unauthorized"));
     const result = await response.json().catch(() => null);
     throw new ApiError(result?.error?.message ?? `操作失败（${response.status}）`, response.status);
   }
@@ -21,6 +23,11 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
+  authStatus: () => request<{ pinSet: boolean; authenticated: boolean }>("/api/auth/status"),
+  authSetup: (pin: string) => request<{ ok: boolean }>("/api/auth/setup", { method: "POST", body: JSON.stringify({ pin }) }),
+  authLogin: (pin: string) => request<{ ok: boolean }>("/api/auth/login", { method: "POST", body: JSON.stringify({ pin }) }),
+  authChange: (pin: string) => request<{ ok: boolean }>("/api/auth/change", { method: "POST", body: JSON.stringify({ pin }) }),
+  authLogout: () => request<{ ok: boolean }>("/api/auth/logout", { method: "POST" }),
   state: () => request<WorkspaceState>("/api/state"),
   dashboard: (date: string) => request<DashboardData>(`/api/dashboard?date=${encodeURIComponent(date)}`),
   search: (query: string) => request<Entity[]>(`/api/search?q=${encodeURIComponent(query)}`),

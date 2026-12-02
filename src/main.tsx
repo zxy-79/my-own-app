@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { App } from "./App";
 import { WorkspaceProvider } from "./WorkspaceContext";
+import { AuthGate } from "./AuthGate";
 import "./styles.css";
 import "./themes/notebook.css";
 import "./neo.css";
@@ -17,7 +18,9 @@ const queryClient = new QueryClient({
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <WorkspaceProvider><App /></WorkspaceProvider>
+      <AuthGate>
+        <WorkspaceProvider><App /></WorkspaceProvider>
+      </AuthGate>
     </QueryClientProvider>
   </StrictMode>,
 );

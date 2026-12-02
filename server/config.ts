@@ -36,8 +36,10 @@ export function getAppPaths(override?: string): AppPaths {
   return paths;
 }
 
-export const APP_HOST = "127.0.0.1";
-export const APP_PORT = Number(process.env.MUZI_PORT ?? 4317);
+// 本机运行时只绑 127.0.0.1；部署到云端时用 MUZI_HOST=0.0.0.0 对外提供。
+// 端口优先读 MUZI_PORT，其次读平台注入的 PORT，最后回落到 4317。
+export const APP_HOST = process.env.MUZI_HOST?.trim() || "127.0.0.1";
+export const APP_PORT = Number(process.env.MUZI_PORT ?? process.env.PORT ?? 4317);
 
 function defaultDataRoot(): string {
   if (process.platform === "win32") {

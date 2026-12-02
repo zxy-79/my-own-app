@@ -1,0 +1,15 @@
+{
+  "name": "木子工作台",
+  "short_name": "木子",
+  "description": "只在自己电脑（或自己的服务器）上工作的个人管理台",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#eef3f5",
+  "theme_color": "#34788d",
+  "icons": [
+    { "src": "/assets/neo/muzi-app-icon-v1.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/neo/muzi-app-icon-v1.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

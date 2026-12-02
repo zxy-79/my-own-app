@@ -11,6 +11,7 @@ import { BackupManager } from "./backup.js";
 import { buildDashboard } from "./dashboard.js";
 import { collectionDefinitions, isCollectionName, sourceCollectionByType, type CollectionName } from "./collections.js";
 import { openPathCommand } from "./platform.js";
+import { registerAuth } from "./auth.js";
 
 const bodySchema = z.record(z.string(), z.unknown());
 
@@ -103,24 +104,50 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     }
   };
 
+  // 只接受同源、本机或显式放行的来源，挡住别的站点发起的写请求。
+  // 部署到云端时页面与接口同域，同源判断即可覆盖；反代域名不同源时用 MUZI_ALLOWED_ORIGINS 指定。
+  const extraOrigins = new Set(
+    String(process.env.MUZI_ALLOWED_ORIGINS ?? "")
+      .split(",")
+      .map((value) => value.trim().replace(/\/$/, ""))
+      .filter(Boolean),
+  );
   app.addHook("onRequest", async (request, reply) => {
     if (!["POST", "PATCH", "PUT", "DELETE"].includes(request.method)) return;
     const origin = request.headers.origin;
-    if (origin && !/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(origin)) {
-      return reply.code(403).send({ error: { code: "INVALID_ORIGIN", message: "请求来源无效" } });
+    if (!origin) return;
+    const normalized = origin.replace(/\/$/, "");
+    if (extraOrigins.has(normalized)) return;
+    try {
+      const parsed = new URL(normalized);
+      if (parsed.host === request.headers.host) return;
+      if (parsed.hostname === "127.0.0.1" || parsed.hostname === "localhost") return;
+    } catch {
+      /* 解析失败按无效来源处理 */
     }
+    return reply.code(403).send({ error: { code: "INVALID_ORIGIN", message: "请求来源无效" } });
   });
 
   app.setErrorHandler((error, _request, reply) => {
-    const appError = error as Error & { statusCode?: number };
-    const statusCode = error instanceof ValidationError || error instanceof NotFoundError
-      ? error.statusCode
-      : appError.statusCode && Number(appError.statusCode) < 500
-        ? Number(appError.statusCode)
-        : 500;
-    const message = statusCode >= 500 ? `操作失败：${appError.message}` : appError.message;
-    reply.code(statusCode).send({ error: { code: appError.name || "APP_ERROR", message } });
+    const appError = error as Error & { statusCode?: number; issues?: Array<{ message?: string }> };
+    // zod 的校验失败按 400 处理，并把第一条提示原样回给界面
+    const isZod = appError.name === "ZodError" || Array.isArray(appError.issues);
+    const statusCode = isZod
+      ? 400
+      : error instanceof ValidationError || error instanceof NotFoundError
+        ? error.statusCode
+        : appError.statusCode && Number(appError.statusCode) < 500
+          ? Number(appError.statusCode)
+          : 500;
+    const message = isZod
+      ? appError.issues?.[0]?.message ?? "请求内容不合法"
+      : statusCode >= 500
+        ? `操作失败：${appError.message}`
+        : appError.message;
+    reply.code(statusCode).send({ error: { code: isZod ? "INVALID_BODY" : appError.name || "APP_ERROR", message } });
   });
+
+  registerAuth(app, store);
 
   app.get("/api/health", async () => ({
     data: {

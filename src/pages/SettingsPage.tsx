@@ -5,7 +5,7 @@ import { api } from "../api";
 import { useWorkspace } from "../WorkspaceContext";
 import type { CollectionName } from "../types";
 import { formatBytes, formatDateTime } from "../utils";
-import { Badge, Button, ConfirmDialog, EmptyState, ErrorState, PageHeader, Section, Skeleton } from "../components/ui";
+import { Badge, Button, ConfirmDialog, EmptyState, ErrorState, Modal, PageHeader, Section, Skeleton } from "../components/ui";
 import { ModuleArtwork } from "../components/ModuleArtwork";
 import { normalizeAppearance } from "../appearance";
 import { DEFAULT_SIDEBAR } from "../components/SidebarNav";
@@ -22,7 +22,28 @@ export function SettingsPage() {
   const [restoreId, setRestoreId] = useState<string | null>(null);
   const [permanent, setPermanent] = useState<{ collection: CollectionName; id: string; title: string } | null>(null);
   const [dashboardModules, setDashboardModules] = useState<string[] | null>(null);
+  const [pinOpen, setPinOpen] = useState(false);
+  const [pinDraft, setPinDraft] = useState("");
+  const [pinError, setPinError] = useState("");
+  const [pinBusy, setPinBusy] = useState(false);
+  const authStatus = useQuery({ queryKey: ["auth-status"], queryFn: api.authStatus, staleTime: 60_000 });
   const saveSetting = (key: string, value: any) => run(() => api.saveSettings({ [key]: value }));
+  const savePin = async () => {
+    setPinError("");
+    if (!/^\d{4,8}$/.test(pinDraft)) { setPinError("口令要 4 到 8 位数字"); return; }
+    setPinBusy(true);
+    try {
+      if (authStatus.data?.pinSet) await api.authChange(pinDraft);
+      else await api.authSetup(pinDraft);
+      setPinOpen(false);
+      setPinDraft("");
+      await authStatus.refetch();
+    } catch (error) {
+      setPinError(error instanceof Error ? error.message : "设置失败");
+    } finally {
+      setPinBusy(false);
+    }
+  };
   useEffect(() => { setDashboardModules(null); }, [data.settings.dashboardModules]);
   const createBackup = async () => { setBusy("backup"); try { await run(() => api.createBackup("手动备份", false)); } finally { setBusy(""); } };
   const exportAll = async () => { setBusy("export"); try { const result = await run(api.exportAll); window.location.href = result.downloadUrl; } finally { setBusy(""); } };
@@ -56,6 +77,7 @@ export function SettingsPage() {
           <div><div><strong>界面主题</strong><small>选择适合长时间使用的明暗风格</small></div><div className="theme-toggle" role="group" aria-label="界面主题"><button className={(data.settings.theme ?? "light") === "light" ? "active" : ""} aria-pressed={(data.settings.theme ?? "light") === "light"} onClick={() => void saveSetting("theme", "light")}><Sun size={16} />浅色</button><button className={data.settings.theme === "dark" ? "active" : ""} aria-pressed={data.settings.theme === "dark"} onClick={() => void saveSetting("theme", "dark")}><Moon size={16} />深色</button></div></div>
           <label><div><strong>每周起始日</strong><small>影响今日计划的本周视图</small></div><select value={data.settings.weekStart ?? "monday"} onChange={(event) => void saveSetting("weekStart", event.target.value)}><option value="monday">星期一</option><option value="sunday">星期日</option></select></label>
           <label><div><strong>日期格式</strong><small>用于列表和时间线</small></div><select value={data.settings.dateFormat ?? "zh-CN"} onChange={(event) => void saveSetting("dateFormat", event.target.value)}><option value="zh-CN">中文日期</option><option value="iso">YYYY-MM-DD</option></select></label>
+          <div><div><strong>访问口令</strong><small>{authStatus.data?.pinSet ? "已设置，手机访问时需要输入" : "还没有设置；部署到公网前一定要设一个"}</small></div><Button variant="secondary" size="sm" onClick={() => { setPinDraft(""); setPinError(""); setPinOpen(true); }}>{authStatus.data?.pinSet ? "修改口令" : "设置口令"}</Button></div>
           <div><div><strong>左侧栏分组</strong><small>在左侧栏直接拖动模块归类、新建或重命名分组；这里可以一键回到默认归类</small></div><Button variant="secondary" size="sm" onClick={() => void saveSetting("sidebarGroups", { groups: DEFAULT_GROUPS })}>恢复默认分组</Button></div>
           <fieldset className="dashboard-options"><legend><strong>首页模块摘要</strong><small>选择首页底部需要显示的模块</small></legend><div>{dashboardOptions.map((option) => <label key={option.value}><input type="checkbox" checked={visibleModules.includes(option.value)} onChange={(event) => toggleDashboardModule(option.value, event.target.checked)} />{option.label}</label>)}</div></fieldset>
         </div>
@@ -63,6 +85,18 @@ export function SettingsPage() {
       <Section title="回收站" description="删除记录先进入这里，永久删除需要再次确认">
         {data.trash.length ? <div className="trash-list">{data.trash.map((item) => <article key={item.id}><Trash size={18} /><div><strong>{item.display_title}</strong><small>{collectionLabels[item.collection] || item.collection} · 删除于 {formatDateTime(item.deleted_at)}</small></div><Button variant="ghost" size="sm" onClick={() => void run(() => api.restore(item.collection as CollectionName, item.entity_id))}><ArrowCounterClockwise size={15} />恢复</Button><Button variant="ghost" size="sm" className="danger-text" onClick={() => setPermanent({ collection: item.collection as CollectionName, id: item.entity_id, title: item.display_title })}>永久删除</Button></article>)}</div> : <p className="quiet-line">回收站是空的。</p>}
       </Section>
+      <Modal open={pinOpen} title={authStatus.data?.pinSet ? "修改访问口令" : "设置访问口令"} description="4~8 位数字，手机和电脑登录都用它。" onClose={() => setPinOpen(false)}>
+        <div className="auth-field" style={{ padding: "18px 20px 0" }}>
+          <span>新口令</span>
+          <input type="password" inputMode="numeric" autoFocus value={pinDraft} maxLength={8} placeholder="4~8 位数字" onChange={(event) => setPinDraft(event.target.value.replace(/\D/g, ""))} />
+          {pinError ? <p className="auth-error" role="alert">{pinError}</p> : null}
+        </div>
+        <footer className="modal-actions">
+          <Button variant="ghost" onClick={() => setPinOpen(false)}>取消</Button>
+          <Button loading={pinBusy} onClick={() => void savePin()}>保存口令</Button>
+        </footer>
+      </Modal>
+
       <ConfirmDialog open={Boolean(restoreId)} title="恢复这份备份？" description={selectedBackup ? `${selectedBackup.label || selectedBackup.filename} · ${formatDateTime(selectedBackup.createdAt)} · ${formatBytes(selectedBackup.size)}。恢复前会先为当前数据创建安全备份。` : "恢复前会先为当前数据创建安全备份。"} confirmLabel="创建安全备份并恢复" onClose={() => setRestoreId(null)} onConfirm={async () => { if (!restoreId) return; setBusy("restore"); try { await api.restoreBackup(restoreId); window.location.reload(); } finally { setBusy(""); } }} />
       <ConfirmDialog open={Boolean(permanent)} title="永久删除这条记录？" description={`“${permanent?.title ?? "记录"}”将无法从回收站恢复。`} confirmLabel="永久删除" danger onClose={() => setPermanent(null)} onConfirm={async () => { if (permanent) await run(() => api.permanentDelete(permanent.collection, permanent.id)); }} />
     </div>
