@@ -24,6 +24,8 @@ type PlanRow = {
   detail: string;
   done: boolean;
   canComplete: boolean;
+  time: string | null;
+  doneAt: string | null;
   onComplete?: () => void;
   onStart?: () => void;
   target?: TimerTarget;
@@ -70,6 +72,8 @@ export function DayFlowPage() {
         detail: item.start_time ? `${item.start_time} 开始` : "待安排",
         done,
         canComplete: true,
+        time: item.start_time || null,
+        doneAt: item.completed_at ?? null,
         onComplete: () => void run(() => (done ? api.reopenPlan(item.id) : api.completePlan(item.id))),
         target: { title: item.title, source: "plan", ref_type: "plan_item", ref_id: item.id },
       });
@@ -83,6 +87,8 @@ export function DayFlowPage() {
         detail: done ? "已完成" : workout.status === "in_progress" ? "进行中" : "已安排",
         done,
         canComplete: true,
+        time: null,
+        doneAt: workout.completed_at ?? null,
         onComplete: () => void run(() => api.update("workouts", workout.id, done
           ? { status: "planned", completed_at: null }
           : { status: "completed", completed_at: new Date().toISOString() })),
@@ -97,6 +103,8 @@ export function DayFlowPage() {
         detail: log.minutes ? `已学 ${formatDuration(log.minutes)}` : "还没有记时长",
         done: false,
         canComplete: false,
+        time: null,
+        doneAt: null,
         target: { title: `学习 · ${log.subject}`, source: "study", ref_type: "study_log", ref_id: log.id },
       });
     }
@@ -109,6 +117,8 @@ export function DayFlowPage() {
           detail: game.status === "wishlist" ? "想玩（还没开始）" : game.status === "paused" ? "暂停中" : "进行中",
           done: false,
           canComplete: true,
+          time: null,
+          doneAt: null,
           onComplete: () => void run(() => api.update("entertainmentItems", game.id, { status: "completed", completed_date: localDate() })),
           target: { title: game.name, source: "entertainment", ref_type: "entertainment_item", ref_id: game.id },
         });
@@ -126,13 +136,26 @@ export function DayFlowPage() {
         detail: template.body_part ? `按模板安排 · ${template.body_part}` : "按模板安排",
         done: false,
         canComplete: false,
+        time: null,
+        doneAt: null,
         onStart: async () => {
           const workout = await beginWorkoutFromTemplate(template, data, run);
           start({ title: template.name, source: "fitness", ref_type: "workout", ref_id: workout.id });
         },
       });
     }
-    return rows.filter((row) => !hiddenKeys.has(row.key));
+    const nowClock = clockNow();
+    return rows
+      .filter((row) => !hiddenKeys.has(row.key))
+      .sort((a, b) => {
+        // 已完成的整组排到末尾，组内按完成时间从早到晚。
+        if (a.done !== b.done) return a.done ? 1 : -1;
+        if (a.done) return String(a.doneAt ?? "").localeCompare(String(b.doneAt ?? ""));
+        // 未完成的按开始时间；没填时间的按当前时刻参与排序。
+        const left = a.time ?? nowClock;
+        const right = b.time ?? nowClock;
+        return left === right ? 0 : left.localeCompare(right);
+      });
   }, [data, selectedDate, isToday, hiddenKeys, run, start]);
 
   const completedPlans = plans.filter((row) => row.done).length;
@@ -335,7 +358,8 @@ export function DayFlowPage() {
           initial={{ plan_date: selectedDate, priority: "medium" }}
           onCancel={() => setPlanOpen(false)}
           onSubmit={async (values) => {
-            await run(() => api.create("planItems", values));
+            // 只有「添加规划」这个入口会在没填时间时补上当前时刻。
+            await run(() => api.create("planItems", { ...values, start_time: values.start_time || clockNow() }));
             setPlanOpen(false);
           }}
         />
@@ -362,4 +386,9 @@ export function DayFlowPage() {
 function clock(value?: string | null): string {
   if (!value) return "--:--";
   return new Date(value).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", hour12: false });
+}
+
+function clockNow(): string {
+  const now = new Date();
+  return `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
 }

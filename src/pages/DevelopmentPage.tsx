@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Plus, FolderOpen, GitBranch, Flag, Bug, Wrench, Lightbulb, Check, CalendarPlus, Notebook, Trash } from "@phosphor-icons/react";
+import { Plus, FolderOpen, GitBranch, Flag, Bug, Wrench, Lightbulb, Check, CalendarPlus, Trash } from "@phosphor-icons/react";
 import { api } from "../api";
 import { useWorkspace } from "../WorkspaceContext";
 import { formatDate, localDate, classNames } from "../utils";
@@ -28,7 +28,22 @@ export function DevelopmentPage() {
   const project = data.devProjects.find((item) => item.id === projectId);
   const milestones = data.devMilestones.filter((item) => item.project_id === projectId);
   const workItems = useMemo(() => data.devWorkItems.filter((item) => item.project_id === projectId && (filter === "all" || (filter === "open" ? item.status !== "done" : item.item_type === filter))), [data.devWorkItems, filter, projectId]);
-  const logs = data.devLogs.filter((item) => item.project_id === projectId);
+  const logs = useMemo(
+    () => data.devLogs.filter((item) => item.project_id === projectId).sort((a, b) => String(b.log_date).localeCompare(String(a.log_date))),
+    [data.devLogs, projectId],
+  );
+  const today = localDate();
+  const todayLog = logs.find((item) => item.log_date === today);
+  const todayLogId = useRef<string | null>(null);
+  useEffect(() => { todayLogId.current = todayLog?.id ?? null; }, [projectId, todayLog?.id]);
+  const saveTodayLog = async (content: string) => {
+    if (todayLogId.current) {
+      await run(() => api.update("devLogs", todayLogId.current!, { content }));
+      return;
+    }
+    const created = await run(() => api.create("devLogs", { project_id: projectId, log_date: today, content }));
+    todayLogId.current = created.id;
+  };
   return (
     <div>
       <PageHeader icon={<ModuleArtwork module="development" />} eyebrow="项目与技术记录" title="开发工作" description="项目、里程碑、功能、Bug 和开发日志各归其位。" actions={<><Button variant="secondary" onClick={() => setDialog({ type: "project" })}><Plus size={17} />新建项目</Button>{project ? <Button onClick={() => setDialog({ type: "work" })}><Plus size={17} />添加工作项</Button> : null}</>} />
@@ -37,14 +52,37 @@ export function DevelopmentPage() {
         <div className="workspace-detail">
           {project ? <>
             <div className="detail-hero"><div><span className="eyebrow">当前项目</span><h2>{project.name}</h2><p>{project.description || "尚未填写项目说明。"}</p></div><div className="detail-actions">{project.local_path ? <Button variant="secondary" size="sm" onClick={() => void api.openPath(project.local_path)}><FolderOpen size={16} />打开目录</Button> : null}{project.repository_url ? <a className="button button-secondary button-sm" href={project.repository_url} target="_blank" rel="noreferrer"><GitBranch size={16} />代码仓库</a> : null}<Button variant="ghost" size="sm" onClick={() => setDialog({ type: "project", item: project })}>编辑</Button></div></div>
-            <Section title="里程碑" description="用目标日期判断项目节奏" action={<Button variant="ghost" size="sm" onClick={() => setDialog({ type: "milestone" })}><Plus size={15} />添加</Button>}>
-              {milestones.length ? <div className="milestone-row">{milestones.map((item) => <button key={item.id} onClick={() => setDialog({ type: "milestone", item })}><Flag size={18} /><div><strong>{item.name}</strong><small>{item.target_date ? formatDate(item.target_date) : "未设置目标日期"}</small></div><Badge tone={item.status === "done" ? "success" : "neutral"}>{item.status === "done" ? "完成" : "进行中"}</Badge></button>)}</div> : <p className="quiet-line">这个项目还没有里程碑。</p>}
+            <Section title="开发日志" description="每个项目按天连续记录，同一天再次进来就接着往下写">
+              <div className="dev-log-day">
+                <time>今天 · {dayLabel(today)}</time>
+                <LogEditor
+                  key={`${project.id}-${today}`}
+                  initial={todayLog?.content ?? ""}
+                  placeholder="今天做了什么、遇到什么问题、技术决策是什么……停在这里会自动保存"
+                  onSave={saveTodayLog}
+                />
+              </div>
+              {logs.filter((item) => item.log_date !== today).length ? (
+                <div className="dev-log-history">
+                  {logs.filter((item) => item.log_date !== today).map((item) => (
+                    <article className="dev-log-day" key={item.id}>
+                      <time>{dayLabel(item.log_date)}</time>
+                      <LogEditor
+                        key={item.id}
+                        initial={item.content ?? ""}
+                        placeholder="补一句……"
+                        onSave={(content) => run(() => api.update("devLogs", item.id, { content }))}
+                      />
+                    </article>
+                  ))}
+                </div>
+              ) : null}
             </Section>
             <Section title="工作项" description="功能、需求、Bug 与技术问题" action={<div className="work-section-actions"><div className="compact-filter"><button className={filter === "open" ? "active" : ""} onClick={() => setFilter("open")}>未完成</button><button className={filter === "bug" ? "active" : ""} onClick={() => setFilter("bug")}>Bug</button><button className={filter === "all" ? "active" : ""} onClick={() => setFilter("all")}>全部</button></div><Button size="sm" onClick={() => setDialog({ type: "work" })}><Plus size={15} />添加工作项</Button></div>}>
               {workItems.length ? <div className="work-list">{workItems.map((item) => <WorkItem key={item.id} item={item} milestone={milestones.find((value) => value.id === item.milestone_id)} onEdit={() => setDialog({ type: "work", item })} onDone={() => run(() => api.update("devWorkItems", item.id, { status: "done" }))} onPlan={() => run(() => api.create("planItems", { title: item.title, plan_date: localDate(), source_module: "development", source_entity_type: "dev_work_item", source_entity_id: item.id, priority: item.priority }))} onDelete={() => run(() => api.remove("devWorkItems", item.id))} />)}</div> : <EmptyState title="当前筛选没有工作项" description="添加一个功能、需求、Bug 或技术问题。" action={<Button variant="secondary" size="sm" onClick={() => setDialog({ type: "work" })}>添加第一个工作项</Button>} />}
             </Section>
-            <Section title="开发日志" description="按日期连续记录技术决策和进展" action={<Button variant="ghost" size="sm" onClick={() => setDialog({ type: "log" })}><Notebook size={15} />写日志</Button>}>
-              {logs.length ? <div className="log-list">{logs.slice(0, 8).map((item) => <article key={item.id}><time>{formatDate(item.log_date)}</time><p>{item.content}</p></article>)}</div> : <p className="quiet-line">暂无开发日志。</p>}
+            <Section title="里程碑" description="用目标日期判断项目节奏" action={<Button variant="ghost" size="sm" onClick={() => setDialog({ type: "milestone" })}><Plus size={15} />添加</Button>}>
+              {milestones.length ? <div className="milestone-row">{milestones.map((item) => <button key={item.id} onClick={() => setDialog({ type: "milestone", item })}><Flag size={18} /><div><strong>{item.name}</strong><small>{item.target_date ? formatDate(item.target_date) : "未设置目标日期"}</small></div><Badge tone={item.status === "done" ? "success" : "neutral"}>{item.status === "done" ? "完成" : "进行中"}</Badge></button>)}</div> : <p className="quiet-line">这个项目还没有里程碑。</p>}
             </Section>
           </> : null}
         </div>
@@ -59,13 +97,56 @@ function WorkItem({ item, milestone, onEdit, onDone, onPlan, onDelete }: any) {
   return <article className={classNames("work-item", item.status === "done" && "is-done")}><button className="complete-control" disabled={item.status === "done"} onClick={onDone}>{item.status === "done" ? <Check size={14} /> : null}</button><Icon size={18} /><div className="work-copy"><button onClick={onEdit}>{item.title}</button><small>{milestone?.name || "未关联里程碑"}{item.description ? ` · ${item.description}` : ""}</small></div><Badge tone={item.priority === "high" ? "warning" : "neutral"}>{item.item_type === "bug" ? "Bug" : item.item_type === "feature" ? "功能" : item.item_type === "requirement" ? "需求" : "技术"}</Badge><button className="icon-button" title="加入今日计划" onClick={onPlan}><CalendarPlus size={17} /></button><button className="icon-button danger-text" title="移到回收站" onClick={onDelete}><Trash size={17} /></button></article>;
 }
 
+function dayLabel(date: string): string {
+  return new Intl.DateTimeFormat("zh-CN", { month: "long", day: "numeric", weekday: "long" }).format(new Date(`${date}T12:00:00`));
+}
+
+/** 按天连续的日志框：停下打字自动保存，切到别的日期会换一个新的实例。 */
+function LogEditor({ initial, placeholder, onSave }: { initial: string; placeholder: string; onSave: (content: string) => Promise<unknown> }) {
+  const [value, setValue] = useState(initial);
+  const [status, setStatus] = useState<"idle" | "saving" | "saved">("idle");
+  const savedRef = useRef(initial);
+
+  const save = useCallback(async () => {
+    if (value === savedRef.current) return;
+    setStatus("saving");
+    try {
+      await onSave(value);
+      savedRef.current = value;
+      setStatus("saved");
+    } catch {
+      setStatus("idle");
+    }
+  }, [onSave, value]);
+
+  useEffect(() => {
+    if (value === savedRef.current) return;
+    const timer = window.setTimeout(() => void save(), 700);
+    return () => window.clearTimeout(timer);
+  }, [save, value]);
+
+  const rows = Math.max(4, Math.min(16, value.split("\n").length + 2));
+  return (
+    <div className="dev-log-editor">
+      <textarea
+        className="dev-log-text"
+        rows={rows}
+        value={value}
+        placeholder={placeholder}
+        onChange={(event) => setValue(event.target.value)}
+        onBlur={() => void save()}
+      />
+      <span className="dev-log-status" aria-live="polite">{status === "saving" ? "正在保存…" : status === "saved" ? "已保存" : ""}</span>
+    </div>
+  );
+}
+
 function DevelopmentDialog({ dialog, project, milestones, close, run }: any) {
   if (!dialog) return null;
   let title = ""; let fields: FieldDefinition[] = []; let collection: any;
   if (dialog.type === "project") { title = dialog.item ? "编辑项目" : "新建项目"; fields = projectFields; collection = "devProjects"; }
   if (dialog.type === "milestone") { title = dialog.item ? "编辑里程碑" : "添加里程碑"; fields = [{ name: "name", label: "里程碑名称", required: true }, { name: "target_date", label: "目标日期", type: "date" }, { name: "status", label: "状态", type: "select", required: true, options: [{ value: "open", label: "进行中" }, { value: "done", label: "已完成" }] }]; collection = "devMilestones"; }
   if (dialog.type === "work") { title = dialog.item ? "编辑工作项" : "添加工作项"; fields = [{ name: "title", label: "标题", required: true }, { name: "item_type", label: "类型", type: "select", required: true, options: [{ value: "feature", label: "功能" }, { value: "requirement", label: "需求" }, { value: "bug", label: "Bug" }, { value: "technical", label: "技术问题" }] }, { name: "priority", label: "优先级", type: "select", required: true, options: [{ value: "low", label: "低" }, { value: "medium", label: "普通" }, { value: "high", label: "高" }] }, { name: "milestone_id", label: "里程碑", type: "select", options: milestones.map((item: any) => ({ value: item.id, label: item.name })) }, { name: "description", label: "说明", type: "textarea" }]; collection = "devWorkItems"; }
-  if (dialog.type === "log") { title = "记录开发日志"; fields = [{ name: "log_date", label: "日期", type: "date", required: true }, { name: "content", label: "日志内容", type: "textarea", required: true }]; collection = "devLogs"; }
   const defaults: Record<string, any> = dialog.type === "project" ? { status: "active" } : dialog.type === "milestone" ? { project_id: project?.id, status: "open" } : dialog.type === "work" ? { project_id: project?.id, item_type: "feature", priority: "medium", status: "todo" } : { project_id: project?.id, log_date: localDate() };
   return <Modal open title={title} description="保存后会立即更新当前项目。" onClose={close}><EntityForm fields={fields} initial={{ ...defaults, ...dialog.item }} onCancel={close} onSubmit={async (values) => { const payload = { ...defaults, ...values }; if (dialog.type === "work" && !payload.milestone_id) payload.milestone_id = null; if (dialog.item?.id) await run(() => api.update(collection, dialog.item.id, payload)); else await run(() => api.create(collection, payload)); close(); }} /></Modal>;
 }
