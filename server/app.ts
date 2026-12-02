@@ -131,6 +131,25 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     return { data: updated };
   });
 
+  // 误触完成时回到未完成状态：与 complete 对称，来源事项一并回到它的初始状态，
+  // 避免计划显示“待办”而来源模块仍停在“已完成”。
+  app.post("/api/plan-items/:id/reopen", async (request) => {
+    const { id } = request.params as { id: string };
+    const item = store.get("planItems", id);
+    const updated = store.update("planItems", id, { status: "todo", completed_at: null });
+    if (item.complete_source && item.source_entity_type && item.source_entity_id) {
+      const collection = sourceCollectionByType[item.source_entity_type];
+      if (collection) {
+        const openStatus = collection === "workouts" ? "planned" : collection === "entertainmentItems" ? "wishlist" : "todo";
+        const definition = collectionDefinitions[collection];
+        if (definition.fields.includes("status" as never)) {
+          store.update(collection, item.source_entity_id, { status: openStatus });
+        }
+      }
+    }
+    return { data: updated };
+  });
+
   app.post("/api/plan-items/:id/postpone", async (request) => {
     const { id } = request.params as { id: string };
     const body = z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).parse(request.body);

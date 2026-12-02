@@ -35,6 +35,7 @@ export const api = {
   permanentDelete: (collection: CollectionName, id: string) =>
     request<void>(`/api/collections/${collection}/${id}/permanent`, { method: "DELETE" }),
   completePlan: (id: string) => request<Entity>(`/api/plan-items/${id}/complete`, { method: "POST" }),
+  reopenPlan: (id: string) => request<Entity>(`/api/plan-items/${id}/reopen`, { method: "POST" }),
   postponePlan: (id: string, date: string) =>
     request<Entity>(`/api/plan-items/${id}/postpone`, { method: "POST", body: JSON.stringify({ date }) }),
   getReview: (date: string) => request<Entity | null>(`/api/daily-reviews/${date}`),

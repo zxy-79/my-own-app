@@ -806,6 +806,11 @@
 .neo-shell .set-check:hover { background: var(--neo-accent-soft); }
 .neo-shell .complete-control:disabled,
 .neo-shell .set-check.active { border-color: var(--neo-ink); background: var(--neo-accent); color: var(--neo-ink); }
+/* 完成态可撤回（见 styles.css 的 aria-pressed 规则），neo 用同款填充保持硬边观感 */
+.neo-shell .plan-row .complete-control[aria-pressed="true"],
+.neo-shell .plan-table-row .complete-control[aria-pressed="true"] { border-color: var(--neo-ink); background: var(--neo-accent); color: var(--neo-ink); }
+.neo-shell .plan-row .complete-control[aria-pressed="true"]:hover,
+.neo-shell .plan-table-row .complete-control[aria-pressed="true"]:hover { background: color-mix(in srgb, var(--neo-accent) 76%, var(--neo-ink)); }
 .neo-shell .attention-mark { width: 8px; height: 8px; border: 2px solid var(--neo-ink); border-radius: 0; background: var(--neo-accent); box-shadow: none; }
 .neo-shell .attention-list > button { border-bottom: var(--neo-line); border-radius: 0; }
 .neo-shell .attention-list > button:hover { background: var(--neo-accent-soft); transform: translateX(3px); }

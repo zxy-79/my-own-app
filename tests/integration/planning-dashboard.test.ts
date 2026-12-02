@@ -37,6 +37,34 @@ describe("dashboard and daily planning", () => {
     expect(dashboard.json().data.overview).toMatchObject({ completed: 1, total: 2, progress: 50 });
   });
 
+  it("reopens a completed item so an accidental tap can be undone", async () => {
+    const project = await create("devProjects", { name: "本地工作台" });
+    const workItem = await create("devWorkItems", { project_id: project.id, title: "修复菜单层级" });
+    const plan = await create("planItems", {
+      title: "修复菜单层级",
+      plan_date: "2026-08-02",
+      source_module: "development",
+      source_entity_type: "dev_work_item",
+      source_entity_id: workItem.id,
+      complete_source: 1,
+    });
+
+    const completed = await app.inject({ method: "POST", url: `/api/plan-items/${plan.id}/complete` });
+    expect(completed.json().data).toMatchObject({ status: "done" });
+    let dashboard = await app.inject({ method: "GET", url: "/api/dashboard?date=2026-08-02" });
+    expect(dashboard.json().data.overview).toMatchObject({ completed: 1, total: 1, progress: 100 });
+    let state = await app.inject({ method: "GET", url: "/api/state" });
+    expect(state.json().data.devWorkItems[0].status).toBe("done");
+
+    const reopened = await app.inject({ method: "POST", url: `/api/plan-items/${plan.id}/reopen` });
+    expect(reopened.statusCode).toBe(200);
+    expect(reopened.json().data).toMatchObject({ status: "todo", completed_at: null });
+    dashboard = await app.inject({ method: "GET", url: "/api/dashboard?date=2026-08-02" });
+    expect(dashboard.json().data.overview).toMatchObject({ completed: 0, total: 1, progress: 0 });
+    state = await app.inject({ method: "GET", url: "/api/state" });
+    expect(state.json().data.devWorkItems[0].status).toBe("todo");
+  });
+
   it("postpones items and saves the daily review", async () => {
     const item = await create("planItems", { title: "需要延期", plan_date: "2026-08-02" });
     const postponed = await app.inject({ method: "POST", url: `/api/plan-items/${item.id}/postpone`, payload: { date: "2026-08-03" } });

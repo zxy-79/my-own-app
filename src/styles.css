@@ -1132,6 +1132,12 @@ input[type="checkbox"] { accent-color: var(--accent); width: 14px; height: 14px;
 .complete-control:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-soft); }
 .complete-control:active:not(:disabled) { transform: scale(.9); }
 .complete-control:disabled { background: var(--accent); border-color: var(--accent); cursor: default; }
+/* 完成状态可以再点一次撤回，因此完成态不再用 :disabled 表达，而是由 aria-pressed
+   驱动：圆形保持实心以维持"已完成"的视觉，hover 加深表示"再点一次即取消完成"。 */
+.plan-row .complete-control[aria-pressed="true"],
+.plan-table-row .complete-control[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); }
+.plan-row .complete-control[aria-pressed="true"]:hover,
+.plan-table-row .complete-control[aria-pressed="true"]:hover { background: var(--accent-deep); border-color: var(--accent-deep); }
 .plan-time { display: flex; align-items: center; gap: 5px; color: var(--text-soft); font: 11px var(--font-ui); }
 .plan-copy { display: grid; gap: 3px; min-width: 0; }
 .plan-copy strong { font-size: 12.5px; font-weight: 580; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
