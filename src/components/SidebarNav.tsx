@@ -14,6 +14,7 @@ export type SidebarGroup = { id: string; label: string; links: string[] };
 const LINK_META: Record<string, SidebarLink> = {
   "/": { to: "/", label: "首页总览", module: "dashboard", tone: "sky" },
   "/today": { to: "/today", label: "今日计划", module: "today", tone: "cyan" },
+  "/dayflow": { to: "/dayflow", label: "今日进程", module: "dayflow", tone: "amber" },
   "/study": { to: "/study", label: "学习记录", module: "study", tone: "violet" },
   "/applications": { to: "/applications", label: "求职投递", module: "applications", tone: "rose" },
   "/media": { to: "/media", label: "自媒体", module: "media", tone: "coral" },
@@ -26,7 +27,7 @@ const LINK_META: Record<string, SidebarLink> = {
 };
 
 export const DEFAULT_SIDEBAR: SidebarGroup[] = [
-  { id: "g-daily", label: "日常", links: ["/", "/today", "/study"] },
+  { id: "g-daily", label: "日常", links: ["/", "/today", "/dayflow", "/study"] },
   { id: "g-work", label: "工作", links: ["/applications", "/media", "/development", "/consulting"] },
   { id: "g-life", label: "生活", links: ["/fitness", "/diet", "/entertainment"] },
   { id: "g-system", label: "系统", links: ["/settings"] },

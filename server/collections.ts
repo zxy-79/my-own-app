@@ -31,6 +31,22 @@ export const collectionDefinitions = {
     fields: ["log_id", "name", "mastery", "kind", "scenario", "sort_order"],
     search: ["name", "scenario"],
   },
+  timeEntries: {
+    table: "time_entries",
+    title: "title",
+    module: "dayflow",
+    required: ["title", "entry_date", "started_at"],
+    fields: ["entry_date", "title", "source", "ref_type", "ref_id", "started_at", "ended_at", "minutes", "crosses_midnight", "notes"],
+    search: ["title", "notes"],
+  },
+  daySummaries: {
+    table: "day_summaries",
+    title: "summary_date",
+    module: "dayflow",
+    required: ["summary_date"],
+    fields: ["summary_date", "payload", "segments", "minutes", "planned", "completed"],
+    search: [],
+  },
   quickMemos: {
     table: "quick_memos",
     title: "content",

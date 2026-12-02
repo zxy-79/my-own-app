@@ -1,0 +1,265 @@
+import { useMemo, useState } from "react";
+import { ArrowLeft, ArrowRight, CalendarBlank, Package, Pause, Play, Plus, Trash } from "@phosphor-icons/react";
+import { api } from "../api";
+import { useWorkspace } from "../WorkspaceContext";
+import { addDays, classNames, formatDate, formatDuration, localDate } from "../utils";
+import { Button, ConfirmDialog, EmptyState, Modal, PageHeader, Section } from "../components/ui";
+import { ModuleArtwork } from "../components/ModuleArtwork";
+import { useTimer, type TimerTarget } from "../components/TimerLayer";
+
+const sourceLabels: Record<string, string> = { fitness: "健身", study: "学习", entertainment: "游戏", plan: "计划", manual: "手动" };
+
+type PlanRow = {
+  key: string;
+  module: string;
+  title: string;
+  detail: string;
+  done: boolean;
+  target: TimerTarget;
+};
+
+export function DayFlowPage() {
+  const { data, run } = useWorkspace();
+  const { start } = useTimer();
+  const [selectedDate, setSelectedDate] = useState(localDate());
+  const [manualOpen, setManualOpen] = useState(false);
+  const [draft, setDraft] = useState({ start: "09:00", end: "09:30", title: "" });
+  const [deleting, setDeleting] = useState<Record<string, any> | null>(null);
+  const [packed, setPacked] = useState(false);
+
+  const active = data.timeEntries.find((entry) => !entry.ended_at) ?? null;
+  const today = localDate();
+  const isToday = selectedDate === today;
+
+  const entries = useMemo(
+    () => data.timeEntries
+      .filter((entry) => entry.entry_date === selectedDate && entry.ended_at)
+      .sort((a, b) => String(a.started_at).localeCompare(String(b.started_at))),
+    [data.timeEntries, selectedDate],
+  );
+  const totalMinutes = entries.reduce((sum, entry) => sum + Number(entry.minutes || 0), 0);
+
+  const plans: PlanRow[] = useMemo(() => {
+    const rows: PlanRow[] = [];
+    for (const item of data.planItems.filter((value) => value.plan_date === selectedDate)) {
+      rows.push({
+        key: `plan-${item.id}`,
+        module: "今日计划",
+        title: item.display_title || item.title,
+        detail: item.start_time ? `${item.start_time} 开始` : "待安排",
+        done: item.status === "done",
+        target: { title: item.title, source: "plan", ref_type: "plan_item", ref_id: item.id },
+      });
+    }
+    for (const workout of data.workouts.filter((value) => value.workout_date === selectedDate)) {
+      rows.push({
+        key: `fitness-${workout.id}`,
+        module: "健身",
+        title: workout.name,
+        detail: workout.status === "completed" ? "已完成" : workout.status === "in_progress" ? "进行中" : "已安排",
+        done: workout.status === "completed",
+        target: { title: workout.name, source: "fitness", ref_type: "workout", ref_id: workout.id },
+      });
+    }
+    for (const log of data.studyLogs.filter((value) => value.log_date === selectedDate)) {
+      rows.push({
+        key: `study-${log.id}`,
+        module: "学习",
+        title: `学习 · ${log.subject}`,
+        detail: log.minutes ? `已学 ${formatDuration(log.minutes)}` : "还没有记时长",
+        done: Boolean(log.minutes),
+        target: { title: `学习 · ${log.subject}`, source: "study", ref_type: "study_log", ref_id: log.id },
+      });
+    }
+    if (isToday) {
+      for (const game of data.entertainmentItems.filter((value) => ["wishlist", "playing", "paused"].includes(value.status))) {
+        rows.push({
+          key: `game-${game.id}`,
+          module: "游戏娱乐",
+          title: game.name,
+          detail: game.status === "wishlist" ? "想玩（还没开始）" : game.status === "paused" ? "暂停中" : "进行中",
+          done: false,
+          target: { title: game.name, source: "entertainment", ref_type: "entertainment_item", ref_id: game.id },
+        });
+      }
+    }
+    return rows;
+  }, [data.planItems, data.workouts, data.studyLogs, data.entertainmentItems, selectedDate, isToday]);
+
+  const completedPlans = plans.filter((row) => row.done).length;
+
+  const recentDays = useMemo(() => Array.from({ length: 30 }, (_, index) => {
+    const date = addDays(today, -index);
+    const dayEntries = data.timeEntries.filter((entry) => entry.entry_date === date && entry.ended_at);
+    const dayPlans = data.planItems.filter((item) => item.plan_date === date);
+    return {
+      date,
+      segments: dayEntries.length,
+      minutes: dayEntries.reduce((sum, entry) => sum + Number(entry.minutes || 0), 0),
+      planned: dayPlans.length,
+      completed: dayPlans.filter((item) => item.status === "done").length,
+      packed: data.daySummaries.some((item) => item.summary_date === date),
+    };
+  }).filter((day) => day.segments > 0 || day.planned > 0 || day.packed), [data.timeEntries, data.planItems, data.daySummaries, today]);
+
+  const addManualEntry = async () => {
+    const title = draft.title.trim();
+    if (!title) return;
+    const startedAt = new Date(`${selectedDate}T${draft.start}:00`);
+    let endedAt = new Date(`${selectedDate}T${draft.end}:00`);
+    let crossesMidnight = false;
+    if (endedAt <= startedAt) {
+      endedAt = new Date(endedAt.getTime() + 24 * 60 * 60 * 1000);
+      crossesMidnight = true;
+    }
+    const minutes = Math.max(1, Math.round((endedAt.getTime() - startedAt.getTime()) / 60_000));
+    await run(() => api.create("timeEntries", {
+      entry_date: selectedDate,
+      title,
+      source: "manual",
+      started_at: startedAt.toISOString(),
+      ended_at: endedAt.toISOString(),
+      minutes,
+      crosses_midnight: crossesMidnight ? 1 : 0,
+    }));
+    setDraft({ start: "09:00", end: "09:30", title: "" });
+    setManualOpen(false);
+  };
+
+  return (
+    <div>
+      <PageHeader
+        icon={<ModuleArtwork module="dayflow" />}
+        eyebrow="一天一屏"
+        title="今日进程"
+        description="左边记实际做了什么，右边是从各模块汇总来的今日规划，点行尾开始计时。"
+        actions={<Button onClick={() => setManualOpen(true)}><Plus size={17} />手动补记</Button>}
+      />
+
+      <div className="dayflow-toolbar">
+        <div className="dayflow-datenav">
+          <button type="button" title="前一天" onClick={() => { setSelectedDate(addDays(selectedDate, -1)); setPacked(false); }}><ArrowLeft size={16} /></button>
+          <strong>{formatDate(selectedDate)}</strong>
+          <button type="button" title="后一天" onClick={() => { setSelectedDate(addDays(selectedDate, 1)); setPacked(false); }}><ArrowRight size={16} /></button>
+          {!isToday ? <button type="button" className="dayflow-today" onClick={() => { setSelectedDate(today); setPacked(false); }}>回到今天</button> : null}
+        </div>
+        <div className="dayflow-stats">
+          <span>进度 <strong>{entries.length}</strong> 段</span>
+          <span>合计 <strong>{formatDuration(totalMinutes)}</strong></span>
+          <span>规划 <strong>{plans.length}</strong> 条 · 完成 <strong>{completedPlans}</strong></span>
+        </div>
+      </div>
+
+      <div className="dayflow-grid">
+        <Section title="今日进度" description="今天实际做了什么，计时结束后自动落在下面">
+          {entries.length ? (
+            <div className="dayflow-list">
+              {entries.map((entry) => (
+                <article className="dayflow-entry" key={entry.id}>
+                  <span className="dayflow-time">{clock(entry.started_at)}–{clock(entry.ended_at)}</span>
+                  <div className="dayflow-entry-copy">
+                    <strong>{entry.title}</strong>
+                    <small>
+                      {sourceLabels[entry.source] ?? "手动"}
+                      {entry.crosses_midnight ? " · 跨天" : ""}
+                      {entry.notes ? ` · ${entry.notes}` : ""}
+                    </small>
+                  </div>
+                  <span className="dayflow-duration">{formatDuration(entry.minutes)}</span>
+                  <button type="button" className="dayflow-remove" title="移到回收站" onClick={() => setDeleting(entry)}><Trash size={14} /></button>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <EmptyState title="这一天还没有进度" description="点右边的开始键计时，或者手动补记一段时间。" action={<Button variant="secondary" onClick={() => setManualOpen(true)}>手动补记</Button>} />
+          )}
+          <button type="button" className="dayflow-add" onClick={() => setManualOpen(true)}><Plus size={14} />手动补记一段时间</button>
+        </Section>
+
+        <Section title="今日规划" description="来自各模块的今日安排，点行尾开始计时">
+          {plans.length ? (
+            <div className="dayflow-list">
+              {plans.map((row) => {
+                const running = active && active.ref_id === row.target.ref_id && active.source === row.target.source;
+                return (
+                  <div className={classNames("dayflow-plan", row.done && "is-done", running && "is-running")} key={row.key}>
+                    <div className="dayflow-plan-copy">
+                      <strong>{row.title}</strong>
+                      <small>{row.module} · {row.detail}</small>
+                    </div>
+                    {row.done ? (
+                      <span className="dayflow-done-mark">已完成</span>
+                    ) : running ? (
+                      <span className="dayflow-running"><Pause size={12} weight="fill" />计时中</span>
+                    ) : (
+                      <button type="button" className="dayflow-start" title={`开始 ${row.title}`} aria-label={`开始 ${row.title}`} onClick={() => start(row.target)}>
+                        <Play size={12} weight="fill" />
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <EmptyState title="这一天还没有规划" description="去今日计划添加，或在这里直接补一条。" action={<Button variant="secondary" onClick={() => void run(() => api.create("planItems", { title: "新的规划", plan_date: selectedDate, priority: "medium" }))}>加一条规划</Button>} />
+          )}
+        </Section>
+      </div>
+
+      <Section
+        title="这一天的小结"
+        description="把当天的进度和规划存成一份小结，方便以后回看"
+        action={<Button variant="secondary" onClick={async () => { await run(() => api.saveDaySummary(selectedDate)); setPacked(true); }}><Package size={16} />打包成这一天</Button>}
+      >
+        {packed ? <p className="quiet-line">已保存这一天的小结。</p> : null}
+        {recentDays.length ? <div className="dayflow-recent" role="list">
+          {recentDays.map((day) => (
+            <button
+              key={day.date}
+              type="button"
+              role="listitem"
+              className={classNames("dayflow-day", day.date === selectedDate && "active")}
+              onClick={() => { setSelectedDate(day.date); setPacked(false); }}
+            >
+              <span className="dayflow-day-date">{day.date === today ? "今天" : day.date.slice(5)}</span>
+              <span className="dayflow-day-bars" aria-hidden="true"><i style={{ width: `${Math.min(100, (day.minutes / 180) * 100)}%` }} /></span>
+              <small>{day.segments} 段 · {formatDuration(day.minutes)}{day.packed ? " · 已打包" : ""}</small>
+            </button>
+          ))}
+        </div> : <p className="quiet-line">最近 30 天还没有留下进度或规划。</p>}
+      </Section>
+
+      <Modal open={manualOpen} title="手动补记一段时间" description={`记录在 ${formatDate(selectedDate)} 的进度`} onClose={() => setManualOpen(false)}>
+        <div className="dayflow-manual">
+          <label><span>开始</span><input type="time" value={draft.start} onChange={(event) => setDraft({ ...draft, start: event.target.value })} /></label>
+          <label><span>结束</span><input type="time" value={draft.end} onChange={(event) => setDraft({ ...draft, end: event.target.value })} /></label>
+          <label className="dayflow-manual-title"><span>做了什么</span><input value={draft.title} placeholder="例如：整理笔记" onChange={(event) => setDraft({ ...draft, title: event.target.value })} /></label>
+          <footer className="modal-actions">
+            <Button variant="ghost" onClick={() => setManualOpen(false)}>取消</Button>
+            <Button onClick={() => void addManualEntry()}><CalendarBlank size={16} />保存这段</Button>
+          </footer>
+        </div>
+      </Modal>
+
+      <ConfirmDialog
+        open={Boolean(deleting)}
+        title="把这段进度移到回收站？"
+        description="只会删掉这一段时间记录，不影响来源模块的数据。"
+        confirmLabel="移到回收站"
+        danger
+        onConfirm={async () => {
+          if (!deleting) return;
+          const target = deleting;
+          setDeleting(null);
+          await run(() => api.remove("timeEntries", target.id));
+        }}
+        onClose={() => setDeleting(null)}
+      />
+    </div>
+  );
+}
+
+function clock(value?: string | null): string {
+  if (!value) return "--:--";
+  return new Date(value).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", hour12: false });
+}

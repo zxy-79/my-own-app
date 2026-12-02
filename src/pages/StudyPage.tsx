@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Bar, ComposedChart, CartesianGrid, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { BookOpen, CalendarPlus, CheckCircle, Clock, Lightning, Plus, Trash, X } from "@phosphor-icons/react";
+import { BookOpen, CalendarPlus, CheckCircle, Clock, Lightning, Pause, Play, Plus, Trash, X } from "@phosphor-icons/react";
 import { api } from "../api";
 import { useWorkspace } from "../WorkspaceContext";
 import { addDays, classNames, formatDuration, localDate } from "../utils";
 import { Button, ConfirmDialog, EmptyState, EntityForm, Modal, PageHeader, Section, type FieldDefinition } from "../components/ui";
 import { ModuleArtwork } from "../components/ModuleArtwork";
+import { useTimer } from "../components/TimerLayer";
 
 const MASTERY = [
   { value: "need", label: "需要掌握", tone: "warning" },
@@ -49,6 +50,7 @@ function InlineText({ value, placeholder, rows = 3, onCommit, className }: {
 
 export function StudyPage() {
   const { data, run } = useWorkspace();
+  const { start } = useTimer();
   const [params, setParams] = useSearchParams();
   const newOpen = params.get("new") === "1";
   const closeLogForm = () => { setLogFormOpen(false); setEditingLog(null); setParams({}); };
@@ -90,6 +92,15 @@ export function StudyPage() {
       cursor = addDays(cursor, -1);
     }
     return count;
+  }, [data.studyLogs]);
+
+  const activeEntry = data.timeEntries.find((entry) => !entry.ended_at) ?? null;
+  const recentDays = useMemo(() => {
+    const today = localDate();
+    return [...new Set(data.studyLogs.map((log) => log.log_date))]
+      .filter((date) => date <= today && date >= addDays(today, -30))
+      .sort()
+      .reverse();
   }, [data.studyLogs]);
 
   const subjects = useMemo(() => [...new Set(data.studyLogs.map((log) => log.subject).filter(Boolean))], [data.studyLogs]);
@@ -142,6 +153,15 @@ export function StudyPage() {
         <div className="study-stat"><CheckCircle size={15} /><span>已掌握</span><strong>{masteredCount}/{dayPoints.length}</strong></div>
         <div className="study-stat"><Lightning size={15} /><span>连续学习</span><strong>{streak} 天</strong></div>
       </div>
+
+      {recentDays.length ? (
+        <div className="study-days" role="group" aria-label="最近 30 天的学习记录">
+          <span>最近 30 天</span>
+          {recentDays.map((date) => (
+            <button key={date} className={selectedDate === date ? "active" : ""} onClick={() => setSelectedDate(date)}>{date.slice(5)}</button>
+          ))}
+        </div>
+      ) : null}
 
       <Section
         title="学习曲线"
@@ -203,6 +223,11 @@ export function StudyPage() {
                           <button key={step} onClick={() => void run(() => api.update("studyLogs", log.id, { minutes: Number(log.minutes || 0) + step }))}>+{step}</button>
                         ))}
                       </div>
+                      {activeEntry?.source === "study" && activeEntry.ref_id === log.id ? (
+                        <button className="icon-button" title="暂停计时" onClick={() => void run(() => api.finishTimer("pause")).catch(() => undefined)}><Pause size={16} /></button>
+                      ) : (
+                        <button className="icon-button" title="开始学习" onClick={() => start({ title: `学习 · ${log.subject}`, source: "study", ref_type: "study_log", ref_id: log.id })}><Play size={16} /></button>
+                      )}
                       <button className="icon-button" title="编辑这条记录" onClick={() => { setEditingLog(log); setLogFormOpen(true); }}><BookOpen size={16} /></button>
                       <button className="icon-button danger-text" title="移到回收站" onClick={() => setDeletingLog(log)}><Trash size={16} /></button>
                     </div>

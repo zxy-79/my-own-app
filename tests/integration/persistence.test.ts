@@ -106,7 +106,7 @@ describe("SQLite persistence and migrations", () => {
 
       expect(template).toEqual({ name: "原有训练模板", notes: "升级后不能丢失", body_part: "" });
       expect(workoutColumns.map((column) => column.name)).toContain("body_part");
-      expect(versions.at(-1)?.version).toBe("003_job_search_study.sql");
+      expect(versions.at(-1)?.version).toBe("004_day_flow.sql");
     } finally {
       upgradedManager.close();
     }

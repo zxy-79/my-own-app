@@ -1216,3 +1216,24 @@
   background: var(--neo-paper);
 }
 .neo-shell .pulse-head .module-artwork { border: 1.5px solid var(--neo-ink); border-radius: 1px; }
+
+/* ---- 今日进程 / 悬浮计时条：neo 硬边框 ---------------------------------- */
+.neo-shell .dayflow-toolbar,
+.neo-shell .dayflow-entry,
+.neo-shell .dayflow-plan,
+.neo-shell .dayflow-day,
+.neo-shell .floating-timer {
+  border: var(--neo-line-heavy);
+  border-radius: 1px;
+  background: var(--neo-sheet);
+  box-shadow: none;
+}
+.neo-shell .dayflow-plan.is-running { background: var(--mix-b); }
+.neo-shell .dayflow-start { border-radius: 0; border-color: transparent; }
+.neo-shell .dayflow-plan:hover .dayflow-start,
+.neo-shell .dayflow-start:hover,
+.neo-shell .dayflow-start:focus-visible { border-color: var(--neo-ink); border-radius: 0; background: var(--neo-accent-soft); color: var(--neo-ink); }
+.neo-shell .floating-timer-actions button { border: 1.5px solid var(--neo-ink); border-radius: 1px; }
+.neo-shell .dayflow-manual input { border: 1.5px solid var(--neo-ink); border-radius: 1px; background: var(--neo-paper); }
+.neo-shell .dayflow-day.active { background: var(--neo-accent-soft); }
+.neo-shell .dayflow-add { border-radius: 1px; }

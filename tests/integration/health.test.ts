@@ -21,7 +21,7 @@ describe("application health", () => {
         buildId: "development",
         status: "ok",
         database: "ok",
-        schemaVersion: "003_job_search_study.sql",
+        schemaVersion: "004_day_flow.sql",
       });
     } finally {
       await app.close();

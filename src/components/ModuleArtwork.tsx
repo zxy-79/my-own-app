@@ -3,6 +3,7 @@ import { classNames } from "../utils";
 export const moduleArtworkSources = {
   dashboard: "/assets/module-icons/dashboard-v1.webp",
   today: "/assets/module-icons/today-v1.webp",
+  dayflow: "/assets/module-icons/dayflow-v1.webp",
   applications: "/assets/module-icons/applications-v1.webp",
   study: "/assets/module-icons/study-v1.webp",
   media: "/assets/module-icons/media-v1.webp",

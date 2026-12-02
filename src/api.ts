@@ -36,6 +36,11 @@ export const api = {
     request<void>(`/api/collections/${collection}/${id}/permanent`, { method: "DELETE" }),
   completePlan: (id: string) => request<Entity>(`/api/plan-items/${id}/complete`, { method: "POST" }),
   reopenPlan: (id: string) => request<Entity>(`/api/plan-items/${id}/reopen`, { method: "POST" }),
+  startTimer: (input: { title: string; source?: string; ref_type?: string; ref_id?: string }) =>
+    request<Entity>("/api/timer/start", { method: "POST", body: JSON.stringify(input) }),
+  finishTimer: (mode: "pause" | "stop") =>
+    request<Entity>("/api/timer/finish", { method: "POST", body: JSON.stringify({ mode }) }),
+  saveDaySummary: (date: string) => request<Entity>(`/api/day-summaries/${date}`, { method: "POST" }),
   linkStudyPoint: (pointId: string, name: string, date: string) =>
     request<Entity>("/api/collections/planItems", {
       method: "POST",

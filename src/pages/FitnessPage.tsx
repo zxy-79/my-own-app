@@ -1,16 +1,18 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip } from "recharts";
-import { Plus, Play, Check, Barbell, TrendUp, CalendarPlus } from "@phosphor-icons/react";
+import { Plus, Play, Pause, Check, Barbell, TrendUp, CalendarPlus } from "@phosphor-icons/react";
 import { api } from "../api";
 import { useWorkspace } from "../WorkspaceContext";
 import { MonthCalendar } from "../components/MonthCalendar";
 import { formatDate, localDate } from "../utils";
 import { Badge, Button, EmptyState, EntityForm, Modal, PageHeader, Section, type FieldDefinition } from "../components/ui";
 import { ModuleArtwork } from "../components/ModuleArtwork";
+import { useTimer } from "../components/TimerLayer";
 
 export function FitnessPage() {
   const { data, run } = useWorkspace();
+  const { start } = useTimer();
   const [params, setParams] = useSearchParams();
   const [dialog, setDialog] = useState<{ type: string; item?: Record<string, any> } | null>(null);
   const [templateId, setTemplateId] = useState<string | null>(data.workoutTemplates[0]?.id ?? null);
@@ -27,22 +29,27 @@ export function FitnessPage() {
   const selectedWorkouts = recentWorkouts.filter((item) => item.workout_date === selectedDate);
   const startWorkout = async () => {
     if (!template) return;
-    await run(async () => {
-      const workout = await api.create("workouts", { template_id: template.id, name: template.name, body_part: template.body_part, workout_date: localDate(), status: "in_progress", started_at: new Date().toISOString() });
+    const workout = await run(async () => {
+      const created = await api.create("workouts", { template_id: template.id, name: template.name, body_part: template.body_part, workout_date: localDate(), status: "in_progress", started_at: new Date().toISOString() });
       for (const [index, exercise] of templateExercises.entries()) {
-        const actual = await api.create("workoutExercises", { workout_id: workout.id, name: exercise.name, sort_order: index });
+        const actual = await api.create("workoutExercises", { workout_id: created.id, name: exercise.name, sort_order: index });
         for (let set = 1; set <= Number(exercise.target_sets || 1); set += 1) {
           await api.create("workoutSets", { workout_exercise_id: actual.id, set_number: set, reps: exercise.target_reps, weight: exercise.target_weight, completed: 0 });
         }
       }
-      return workout;
+      return created;
     });
+    start({ title: template.name, source: "fitness", ref_type: "workout", ref_id: workout.id });
   };
+  const activeTimer = data.timeEntries.find((entry) => !entry.ended_at) ?? null;
+  const finishWorkout = (workoutId: string) => activeTimer?.source === "fitness" && activeTimer.ref_id === workoutId
+    ? run(() => api.finishTimer("stop"))
+    : run(() => api.update("workouts", workoutId, { status: "completed", completed_at: new Date().toISOString() }));
   const weightChart = [...data.bodyMetrics].sort((a, b) => a.metric_date.localeCompare(b.metric_date)).slice(-12).map((item) => ({ date: item.metric_date.slice(5), weight: item.weight }));
   return (
     <div>
       <PageHeader icon={<ModuleArtwork module="fitness" />} eyebrow="训练与身体数据" title="健身计划" description="用训练模板开始，逐组记录实际完成情况，并保留历史。" actions={<><Button variant="secondary" onClick={() => setDialog({ type: "metric" })}><TrendUp size={17} />记录身体数据</Button><Button onClick={() => setDialog({ type: "template" })}><Plus size={17} />新建训练模板</Button></>} />
-      {activeWorkout ? <Section title={`正在训练 · ${activeWorkout.name}`} description={`开始于 ${new Date(activeWorkout.started_at).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}`} action={<Button onClick={() => void run(() => api.update("workouts", activeWorkout.id, { status: "completed", completed_at: new Date().toISOString() }))}><Check size={16} />完成训练</Button>}>
+      {activeWorkout ? <Section title={`正在训练 · ${activeWorkout.name}`} description={`开始于 ${new Date(activeWorkout.started_at).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}`} action={<div className="fitness-actions"><Button variant="secondary" onClick={() => void run(() => api.finishTimer("pause")).catch(() => undefined)}><Pause size={16} />暂停</Button><Button onClick={() => void finishWorkout(activeWorkout.id)}><Check size={16} />完成训练</Button></div>}>
         <div className="active-workout">{activeExercises.map((exercise) => {
           const sets = data.workoutSets.filter((item) => item.workout_exercise_id === exercise.id).sort((a, b) => a.set_number - b.set_number);
           const previous = findPrevious(data, exercise.name, activeWorkout.id);

@@ -229,6 +229,122 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     return { data: store.update("planItems", id, { plan_date: body.date, status: "todo", completed_at: null }) };
   });
 
+  // ---- 今日进程：跨模块计时器 + 当日打包 ----
+  const activeTimeEntry = () => store.list("timeEntries").find((entry) => !entry.ended_at) ?? null;
+
+  // 开始计时时把来源模块推进到"进行中"。
+  const applyTimerStart = (source: string, refId: string, now: string) => {
+    if (!refId) return;
+    if (source === "fitness") {
+      const workout = safeSource("workouts", refId);
+      if (workout) store.update("workouts", refId, { status: "in_progress", started_at: workout.started_at ?? now });
+      return;
+    }
+    if (source === "entertainment" && safeSource("entertainmentItems", refId)) {
+      store.update("entertainmentItems", refId, { status: "playing" });
+    }
+  };
+
+  // 暂停只结束这一段时间；结束才把来源模块收尾。
+  const applyTimerFinish = (entry: Record<string, any>, mode: "pause" | "stop", minutes: number) => {
+    const refId = String(entry.ref_id ?? "");
+    if (!refId) return;
+    if (entry.source === "fitness") {
+      if (mode === "stop") store.update("workouts", refId, { status: "completed", completed_at: new Date().toISOString() });
+      return;
+    }
+    if (entry.source === "study") {
+      const log = safeSource("studyLogs", refId);
+      if (log) store.update("studyLogs", refId, { minutes: Number(log.minutes || 0) + minutes });
+      return;
+    }
+    if (entry.source === "entertainment") {
+      if (!safeSource("entertainmentItems", refId)) return;
+      if (mode === "pause") store.update("entertainmentItems", refId, { status: "paused" });
+      else store.update("entertainmentItems", refId, { status: "completed", completed_date: localDate() });
+      return;
+    }
+    if (entry.source === "plan" && mode === "stop") {
+      const item = safeSource("planItems", refId);
+      if (!item) return;
+      store.update("planItems", refId, { status: "done", completed_at: new Date().toISOString() });
+      syncSource(item, "complete");
+    }
+  };
+
+  app.post("/api/timer/start", async (request, reply) => {
+    const body = z.object({
+      title: z.string().min(1),
+      source: z.enum(["fitness", "study", "entertainment", "plan", "manual"]).default("manual"),
+      ref_type: z.string().optional(),
+      ref_id: z.string().optional(),
+      notes: z.string().optional(),
+    }).parse(request.body ?? {});
+    const active = activeTimeEntry();
+    if (active) {
+      if (active.source === body.source && active.ref_id === (body.ref_id ?? "")) return { data: active };
+      return reply.code(409).send({
+        error: { code: "TIMER_ACTIVE", message: `「${active.title}」正在计时，先结束它再开始新的。` },
+      });
+    }
+    const now = new Date().toISOString();
+    const entry = store.create("timeEntries", {
+      entry_date: localDate(),
+      title: body.title,
+      source: body.source,
+      ref_type: body.ref_type ?? "",
+      ref_id: body.ref_id ?? "",
+      started_at: now,
+      notes: body.notes ?? "",
+    });
+    applyTimerStart(body.source, body.ref_id ?? "", now);
+    return reply.code(201).send({ data: entry });
+  });
+
+  app.post("/api/timer/finish", async (request) => {
+    const body = z.object({ mode: z.enum(["pause", "stop"]).default("stop") }).parse(request.body ?? {});
+    const active = activeTimeEntry();
+    if (!active) throw new NotFoundError("当前没有正在计时的事项");
+    const endedAt = new Date();
+    const minutes = Math.max(1, Math.round((endedAt.getTime() - new Date(active.started_at).getTime()) / 60_000));
+    const updated = store.update("timeEntries", active.id, {
+      ended_at: endedAt.toISOString(),
+      minutes,
+      crosses_midnight: localDate(endedAt) !== active.entry_date ? 1 : 0,
+    });
+    applyTimerFinish(active, body.mode, minutes);
+    return { data: updated };
+  });
+
+  app.post("/api/day-summaries/:date", async (request) => {
+    const { date } = request.params as { date: string };
+    const entries = store.list("timeEntries").filter((entry) => entry.entry_date === date);
+    const plans = store.list("planItems").filter((item) => item.plan_date === date);
+    const workouts = store.list("workouts").filter((item) => item.workout_date === date);
+    const minutes = entries.reduce((sum, entry) => sum + Number(entry.minutes || 0), 0);
+    const payload = JSON.stringify({
+      date,
+      generatedAt: new Date().toISOString(),
+      segments: entries.map((entry) => ({
+        title: entry.title, source: entry.source, started_at: entry.started_at,
+        ended_at: entry.ended_at, minutes: entry.minutes,
+      })),
+      plans: plans.map((item) => ({ title: item.title, status: item.status, start_time: item.start_time })),
+      workouts: workouts.map((item) => ({ name: item.name, status: item.status })),
+    });
+    const input = {
+      summary_date: date,
+      payload,
+      segments: entries.length,
+      minutes,
+      planned: plans.length,
+      completed: plans.filter((item) => item.status === "done").length,
+    };
+    const existing = store.list("daySummaries").find((item) => item.summary_date === date);
+    const saved = existing ? store.update("daySummaries", existing.id, input) : store.create("daySummaries", input);
+    return { data: saved };
+  });
+
   app.get("/api/daily-reviews/:date", async (request) => {
     const { date } = request.params as { date: string };
     return { data: store.getDailyReview(date) };
@@ -362,10 +478,9 @@ function latestSchemaVersion(manager: DatabaseManager): string | null {
   return row?.version ?? null;
 }
 
-function localDate(): string {
-  const now = new Date();
-  const offset = now.getTimezoneOffset();
-  return new Date(now.getTime() - offset * 60_000).toISOString().slice(0, 10);
+function localDate(date = new Date()): string {
+  const offset = date.getTimezoneOffset();
+  return new Date(date.getTime() - offset * 60_000).toISOString().slice(0, 10);
 }
 
 function fileInfo(file: string): Record<string, any> {
