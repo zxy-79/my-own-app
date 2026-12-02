@@ -3,6 +3,9 @@ export type Entity = Record<string, any> & { id: string };
 export type WorkspaceState = {
   planItems: Entity[];
   quickMemos: Entity[];
+  applications: Entity[];
+  studyLogs: Entity[];
+  studyPoints: Entity[];
   mediaContents: Entity[];
   devProjects: Entity[];
   devMilestones: Entity[];

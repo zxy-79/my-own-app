@@ -308,6 +308,8 @@
 .neo-shell .neo-nav-emblem[data-module="diet"] { --nav-emblem-x: 0%; --nav-emblem-y: 100%; }
 .neo-shell .neo-nav-emblem[data-module="entertainment"] { --nav-emblem-x: 50%; --nav-emblem-y: 100%; }
 .neo-shell .neo-nav-emblem[data-module="settings"] { --nav-emblem-x: 100%; --nav-emblem-y: 100%; }
+.neo-shell .neo-nav-emblem[data-module="applications"] { --nav-emblem-x: 50%; --nav-emblem-y: 50%; }
+.neo-shell .neo-nav-emblem[data-module="study"] { --nav-emblem-x: 0%; --nav-emblem-y: 50%; }
 .neo-shell .nav-link[href="/"] { --link-accent: var(--neo-coral); }
 .neo-shell .nav-link[href="/today"] { --link-accent: var(--neo-sun); }
 .neo-shell .nav-link[href="/media"] { --link-accent: var(--neo-rose); }
@@ -317,6 +319,8 @@
 .neo-shell .nav-link[href="/diet"] { --link-accent: var(--neo-orange); }
 .neo-shell .nav-link[href="/entertainment"] { --link-accent: var(--neo-blue); }
 .neo-shell .nav-link[href="/settings"] { --link-accent: var(--neo-stone); }
+.neo-shell .nav-link[href="/applications"] { --link-accent: var(--neo-rose); }
+.neo-shell .nav-link[href="/study"] { --link-accent: var(--neo-blue); }
 .neo-shell .nav-link:hover {
   border-color: var(--neo-ink);
   background: color-mix(in srgb, var(--link-accent, var(--neo-accent)) 24%, var(--neo-sheet));
@@ -917,8 +921,7 @@
 }
 .neo-shell .media-card:hover { transform: translate(-2px, -2px); box-shadow: 4px 4px 0 var(--neo-shadow); }
 .neo-shell .media-card.is-dragging { transform: rotate(1.5deg); box-shadow: 7px 7px 0 var(--neo-shadow); }
-.neo-shell .row-menu { border: var(--neo-line-heavy); border-radius: 1px; background: var(--neo-sheet-strong); box-shadow: 6px 6px 0 var(--neo-shadow); -webkit-backdrop-filter: none; backdrop-filter: none; }
-.neo-shell .row-menu button:hover { background: var(--neo-accent-soft); }
+.neo-shell .row-menu { border: var(--neo-line-heavy); border-radius: 1px; background: var(--neo-sheet-strong); box-shadow: 6px 6px 0 var(--neo-shadow); -webkit-backdrop-filter: none; backdrop-filter: none; }.neo-shell .row-menu button:hover { background: var(--neo-accent-soft); }
 
 /* Workspaces and client views ------------------------------------------- */
 
@@ -1160,3 +1163,56 @@
     transition-duration: .001ms !important;
   }
 }
+
+/* ---- 求职投递 / 学习记录 / 首页速览：neo 统一成硬边框、零圆角 ---------- */
+.neo-shell .application-strip,
+.neo-shell .study-toolbar,
+.neo-shell .study-log,
+.neo-shell .application-card,
+.neo-shell .pulse-card,
+.neo-shell .study-gap-row,
+.neo-shell .study-point {
+  border: var(--neo-line-heavy);
+  border-radius: 1px;
+  background: var(--neo-sheet);
+  box-shadow: none;
+}
+.neo-shell .application-card:hover,
+.neo-shell .pulse-card:hover {
+  border-color: var(--neo-ink);
+  background: var(--neo-sheet-strong);
+  transform: translate(-2px, -2px);
+  box-shadow: 4px 4px 0 var(--neo-shadow);
+}
+.neo-shell .application-status,
+.neo-shell .application-filters button,
+.neo-shell .mastery-chip,
+.neo-shell .kind-toggle,
+.neo-shell .kind-toggle button,
+.neo-shell .study-minute-chips button,
+.neo-shell .application-detail-chip {
+  border: 1.5px solid var(--neo-ink);
+  border-radius: 0;
+}
+.neo-shell .application-filters button.active,
+.neo-shell .mastery-chip.active,
+.neo-shell .kind-toggle button.active {
+  background: var(--mix-b);
+  color: var(--neo-ink);
+  box-shadow: inset 0 -2px 0 var(--neo-ink);
+}
+.neo-shell .application-status-menu {
+  border: var(--neo-line-heavy);
+  border-radius: 1px;
+  background: var(--neo-sheet-strong);
+  box-shadow: 6px 6px 0 var(--neo-shadow);
+}
+.neo-shell .study-summary,
+.neo-shell .study-scenario,
+.neo-shell .study-point-add input,
+.neo-shell .application-detail-grid div {
+  border: 1.5px solid var(--neo-ink);
+  border-radius: 0;
+  background: var(--neo-paper);
+}
+.neo-shell .pulse-head .module-artwork { border: 1.5px solid var(--neo-ink); border-radius: 1px; }

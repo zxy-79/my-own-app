@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
   MagnifyingGlass, Plus, FloppyDisk, CheckCircle, WarningCircle, SidebarSimple,
@@ -12,28 +12,12 @@ import { normalizeAppearance } from "../appearance";
 import { Button, IconButton, Modal, Skeleton, ErrorState, Badge } from "./ui";
 import { AmbientEnvironment, chooseAmbientScene } from "./AmbientEnvironment";
 import { ModuleArtwork, type ModuleArtworkName } from "./ModuleArtwork";
+import { SidebarNav } from "./SidebarNav";
 import type { Entity } from "../types";
 
-const groups = [
-  { label: "日常", links: [
-    { to: "/", label: "首页总览", module: "dashboard", tone: "sky" },
-    { to: "/today", label: "今日计划", module: "today", tone: "cyan" },
-  ] },
-  { label: "工作", links: [
-    { to: "/media", label: "自媒体", module: "media", tone: "coral" },
-    { to: "/development", label: "开发工作", module: "development", tone: "teal" },
-    { to: "/consulting", label: "咨询工作", module: "consulting", tone: "amber" },
-  ] },
-  { label: "生活", links: [
-    { to: "/fitness", label: "健身计划", module: "fitness", tone: "sage" },
-    { to: "/diet", label: "饮食计划", module: "diet", tone: "apricot" },
-    { to: "/entertainment", label: "游戏娱乐", module: "entertainment", tone: "indigo" },
-  ] },
-  { label: "系统", links: [{ to: "/settings", label: "数据与设置", module: "settings", tone: "graphite" }] },
-] satisfies Array<{ label: string; links: Array<{ to: string; label: string; module: ModuleArtworkName; tone: string }> }>;
-
 const collectionRoutes: Record<string, string> = {
-  planItems: "/today", mediaContents: "/media", devProjects: "/development", devMilestones: "/development",
+  planItems: "/today", applications: "/applications", studyLogs: "/study", studyPoints: "/study",
+  mediaContents: "/media", devProjects: "/development", devMilestones: "/development",
   devWorkItems: "/development", devLogs: "/development", clients: "/consulting", consultingProjects: "/consulting",
   consultingInteractions: "/consulting", consultingDeliverables: "/consulting", consultingFollowups: "/consulting",
   consultingTimeEntries: "/consulting", workoutTemplates: "/fitness", workouts: "/fitness", bodyMetrics: "/fitness",
@@ -44,13 +28,15 @@ const collectionRoutes: Record<string, string> = {
 const routeMeta: Record<string, { label: string; module: ModuleArtworkName; tone: string; index: string }> = {
   "/": { label: "首页总览", module: "dashboard", tone: "sky", index: "00" },
   "/today": { label: "今日计划", module: "today", tone: "cyan", index: "01" },
-  "/media": { label: "自媒体", module: "media", tone: "coral", index: "02" },
-  "/development": { label: "开发工作", module: "development", tone: "teal", index: "03" },
-  "/consulting": { label: "咨询工作", module: "consulting", tone: "amber", index: "04" },
-  "/fitness": { label: "健身计划", module: "fitness", tone: "sage", index: "05" },
-  "/diet": { label: "饮食计划", module: "diet", tone: "apricot", index: "06" },
-  "/entertainment": { label: "游戏娱乐", module: "entertainment", tone: "indigo", index: "07" },
-  "/settings": { label: "数据与设置", module: "settings", tone: "graphite", index: "08" },
+  "/study": { label: "学习记录", module: "study", tone: "violet", index: "02" },
+  "/applications": { label: "求职投递", module: "applications", tone: "rose", index: "03" },
+  "/media": { label: "自媒体", module: "media", tone: "coral", index: "04" },
+  "/development": { label: "开发工作", module: "development", tone: "teal", index: "05" },
+  "/consulting": { label: "咨询工作", module: "consulting", tone: "amber", index: "06" },
+  "/fitness": { label: "健身计划", module: "fitness", tone: "sage", index: "07" },
+  "/diet": { label: "饮食计划", module: "diet", tone: "apricot", index: "08" },
+  "/entertainment": { label: "游戏娱乐", module: "entertainment", tone: "indigo", index: "09" },
+  "/settings": { label: "数据与设置", module: "settings", tone: "graphite", index: "10" },
 };
 
 export function AppLayout() {
@@ -144,18 +130,7 @@ export function AppLayout() {
       <aside className="sidebar glass-regular">
         <div className="brand"><div className="brand-mark" aria-hidden="true"><img src={appearance === "neo" ? "/assets/neo/muzi-app-icon-brand.png" : "/assets/brand/muzi-mark.svg"} alt="" draggable={false} /></div><div className="brand-copy"><strong>木子工作台</strong><span>本地个人空间</span></div>{appearance === "neo" ? <span className="brand-edition">NEO / PERSONAL CONTROL DESK</span> : null}</div>
         <Button className="quick-create" onClick={() => setQuickOpen(true)}><Plus size={18} />快速新增</Button>
-        <nav aria-label="主导航">
-          {groups.map((group) => (
-            <div className="nav-group" key={group.label}>
-              <span className="nav-label">{group.label}</span>
-              {group.links.map(({ to, label, module, tone }) => (
-                <NavLink key={to} to={to} end={to === "/"} data-tone={tone} className={({ isActive }) => classNames("nav-link", isActive && "active")} title={label}>
-                  {appearance === "neo" ? <NeoModuleEmblem module={module} /> : <ModuleArtwork module={module} />}<span>{label}</span>
-                </NavLink>
-              ))}
-            </div>
-          ))}
-        </nav>
+        <SidebarNav appearance={appearance} />
         <div className="sidebar-foot">
           <div className={classNames("local-state", system.data?.backupStatus?.state === "error" && "backup-error")}><span className="status-dot" /><div><strong>{system.data?.backupStatus?.state === "error" ? "自动备份失败" : "仅保存在这台电脑"}</strong><small>{system.data?.backupStatus?.state === "error" ? system.data.backupStatus.lastError : system.data?.latestBackup ? `备份于 ${formatDateTime(system.data.latestBackup.createdAt)}` : "等待首次备份"}</small></div></div>
         </div>
@@ -166,7 +141,7 @@ export function AppLayout() {
             <IconButton label={collapsed ? "展开导航" : "收起导航"} onClick={() => setCollapsed((value) => !value)}><SidebarSimple size={20} /></IconButton>
             <span className="toolbar-page-icon" data-tone={currentPage.tone} aria-hidden="true"><ModuleArtwork module={currentPage.module} /></span>
             <div className="toolbar-context"><strong>{currentPage.label}</strong><span>{new Intl.DateTimeFormat("zh-CN", { month: "long", day: "numeric", weekday: "long" }).format(new Date())}</span></div>
-            {appearance === "neo" ? <span className="topbar-index">{currentPage.index} / 08</span> : null}
+            {appearance === "neo" ? <span className="topbar-index">{currentPage.index} / 10</span> : null}
           </div>
           <div className="topbar-actions">
             <button className="search-trigger glass-clear" aria-label="搜索所有内容" title="搜索所有内容" onClick={() => setSearchOpen(true)}><MagnifyingGlass size={18} /><span>搜索所有内容</span><kbd><Command size={12} />K</kbd></button>
@@ -185,9 +160,6 @@ export function AppLayout() {
   );
 }
 
-function NeoModuleEmblem({ module }: { module: ModuleArtworkName }) {
-  return <span className="neo-nav-emblem" data-module={module} aria-hidden="true" />;
-}
 
 function NotebookEnvironment() {
   return <div className="notebook-environment" aria-hidden="true" />;
@@ -238,6 +210,8 @@ function QuickCreateModal({ open, onClose }: { open: boolean; onClose: () => voi
   const navigate = useNavigate();
   const options = [
     { label: "今日事项", detail: "安排今天要执行的事情", route: "/today?new=1", tone: "cyan", module: "today" },
+    { label: "求职投递", detail: "记录投过的一个岗位", route: "/applications?new=1", tone: "rose", module: "applications" },
+    { label: "学习记录", detail: "记一条今天学了什么", route: "/study?new=1", tone: "violet", module: "study" },
     { label: "内容灵感", detail: "记录一个自媒体选题", route: "/media?new=1", tone: "coral", module: "media" },
     { label: "开发工作项", detail: "添加功能、需求或 Bug", route: "/development?new=work-item", tone: "teal", module: "development" },
     { label: "咨询跟进", detail: "安排客户后续联系", route: "/consulting?new=followup", tone: "amber", module: "consulting" },

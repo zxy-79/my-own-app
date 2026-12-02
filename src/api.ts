@@ -36,6 +36,19 @@ export const api = {
     request<void>(`/api/collections/${collection}/${id}/permanent`, { method: "DELETE" }),
   completePlan: (id: string) => request<Entity>(`/api/plan-items/${id}/complete`, { method: "POST" }),
   reopenPlan: (id: string) => request<Entity>(`/api/plan-items/${id}/reopen`, { method: "POST" }),
+  linkStudyPoint: (pointId: string, name: string, date: string) =>
+    request<Entity>("/api/collections/planItems", {
+      method: "POST",
+      body: JSON.stringify({
+        title: `复习 · ${name}`,
+        plan_date: date,
+        priority: "medium",
+        source_module: "study",
+        source_entity_type: "study_point",
+        source_entity_id: pointId,
+        complete_source: 1,
+      }),
+    }),
   postponePlan: (id: string, date: string) =>
     request<Entity>(`/api/plan-items/${id}/postpone`, { method: "POST", body: JSON.stringify({ date }) }),
   getReview: (date: string) => request<Entity | null>(`/api/daily-reviews/${date}`),

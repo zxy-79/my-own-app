@@ -9,7 +9,7 @@ import { DatabaseManager } from "./database.js";
 import { AppStore, NotFoundError, ValidationError } from "./store.js";
 import { BackupManager } from "./backup.js";
 import { buildDashboard } from "./dashboard.js";
-import { collectionDefinitions, isCollectionName, sourceCollectionByType } from "./collections.js";
+import { collectionDefinitions, isCollectionName, sourceCollectionByType, type CollectionName } from "./collections.js";
 import { openPathCommand } from "./platform.js";
 
 const bodySchema = z.record(z.string(), z.unknown());
@@ -28,6 +28,80 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   const store = new AppStore(manager);
   const backups = new BackupManager(manager, store, paths);
   const app = Fastify({ logger: options.logger ?? false, bodyLimit: 2 * 1024 * 1024 });
+
+  // ---- 求职投递：标题合成 + 面试事项同步 ----
+  const withApplicationTitle = (input: Record<string, any>, existing: Record<string, any> = {}): Record<string, any> => {
+    if (input.company === undefined && input.position === undefined) return input;
+    const merged = { ...existing, ...input };
+    return { ...input, title: [merged.company, merged.position].filter(Boolean).join(" · ") };
+  };
+
+  const linkedInterviewPlans = (applicationId: string) =>
+    store.list("planItems").filter((item) => item.source_entity_type === "application" && item.source_entity_id === applicationId);
+
+  // 填了面试时间就自动在当天今日计划里放一条面试事项；清空时间则收回那条还没做完的事项。
+  const syncInterviewPlan = (application: Record<string, any>) => {
+    const linked = linkedInterviewPlans(application.id)[0];
+    if (!application.interview_at) {
+      if (linked && linked.status !== "done") store.softDelete("planItems", linked.id);
+      return;
+    }
+    const planDate = String(application.interview_at).slice(0, 10);
+    const startTime = String(application.interview_at).slice(11, 16) || null;
+    const title = `面试 · ${application.title || application.company}`;
+    if (linked) {
+      store.update("planItems", linked.id, { title, plan_date: planDate, start_time: startTime });
+      return;
+    }
+    store.create("planItems", {
+      title,
+      plan_date: planDate,
+      start_time: startTime,
+      priority: "high",
+      source_module: "applications",
+      source_entity_type: "application",
+      source_entity_id: application.id,
+      complete_source: 1,
+      notes: application.company,
+    });
+  };
+
+  const safeSource = (collection: CollectionName, id: string) => {
+    try {
+      return store.get(collection, id);
+    } catch {
+      return null;
+    }
+  };
+
+  // 计划事项勾完或撤回时，把状态同步给来源模块。
+  const syncSource = (item: Record<string, any>, mode: "complete" | "reopen") => {
+    if (!item.complete_source || !item.source_entity_type || !item.source_entity_id) return;
+    const collection = sourceCollectionByType[item.source_entity_type];
+    if (!collection) return;
+    const source = safeSource(collection, item.source_entity_id);
+    if (!source) return;
+    if (collection === "applications") {
+      if (mode === "complete" && ["applied", "scheduled"].includes(source.status)) {
+        store.update(collection, source.id, { status: "first_round" });
+      } else if (mode === "reopen" && source.status === "first_round") {
+        store.update(collection, source.id, { status: "scheduled" });
+      }
+      return;
+    }
+    if (collection === "studyPoints") {
+      if (mode === "complete" && source.mastery === "none") store.update(collection, source.id, { mastery: "know" });
+      else if (mode === "reopen" && source.mastery === "know") store.update(collection, source.id, { mastery: "none" });
+      return;
+    }
+    const definition = collectionDefinitions[collection];
+    if (!definition.fields.includes("status" as never)) return;
+    if (mode === "complete") {
+      store.update(collection, source.id, { status: collection === "workouts" ? "completed" : "done" });
+    } else {
+      store.update(collection, source.id, { status: collection === "workouts" ? "planned" : "todo" });
+    }
+  };
 
   app.addHook("onRequest", async (request, reply) => {
     if (!["POST", "PATCH", "PUT", "DELETE"].includes(request.method)) return;
@@ -84,20 +158,37 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     const { collection } = request.params as { collection: string };
     assertCollection(collection);
     const input = bodySchema.parse(request.body ?? {});
-    const entity = store.create(collection, input);
+    const entity = store.create(collection, collection === "applications" ? withApplicationTitle(input) : input);
+    if (collection === "applications") syncInterviewPlan(entity);
     return reply.code(201).send({ data: entity });
   });
 
   app.patch("/api/collections/:collection/:id", async (request) => {
     const { collection, id } = request.params as { collection: string; id: string };
     assertCollection(collection);
-    return { data: store.update(collection, id, bodySchema.parse(request.body ?? {})) };
+    const input = bodySchema.parse(request.body ?? {});
+    const entity = store.update(
+      collection,
+      id,
+      collection === "applications" ? withApplicationTitle(input, store.get(collection, id, true)) : input,
+    );
+    if (collection === "applications") syncInterviewPlan(entity);
+    return { data: entity };
   });
 
   app.delete("/api/collections/:collection/:id", async (request) => {
     const { collection, id } = request.params as { collection: string; id: string };
     assertCollection(collection);
-    return { data: store.softDelete(collection, id) };
+    const deleted = store.softDelete(collection, id);
+    // 删除投递时连同它挂在今日计划里的面试事项一起收进回收站，避免留下没有来源的孤儿。
+    if (collection === "applications") {
+      for (const item of linkedInterviewPlans(id)) store.softDelete("planItems", item.id);
+    }
+    // 学习记录下的知识点跟随记录一起进回收站。
+    if (collection === "studyLogs") {
+      for (const point of store.list("studyPoints").filter((row) => row.log_id === id)) store.softDelete("studyPoints", point.id);
+    }
+    return { data: deleted };
   });
 
   app.post("/api/collections/:collection/:id/restore", async (request) => {
@@ -118,16 +209,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     const item = store.get("planItems", id);
     const now = new Date().toISOString();
     const updated = store.update("planItems", id, { status: "done", completed_at: now });
-    if (item.complete_source && item.source_entity_type && item.source_entity_id) {
-      const collection = sourceCollectionByType[item.source_entity_type];
-      if (collection) {
-        const statusField = collection === "workouts" ? "completed" : "done";
-        const definition = collectionDefinitions[collection];
-        if (definition.fields.includes("status" as never)) {
-          store.update(collection, item.source_entity_id, { status: statusField });
-        }
-      }
-    }
+    syncSource(item, "complete");
     return { data: updated };
   });
 
@@ -137,16 +219,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     const { id } = request.params as { id: string };
     const item = store.get("planItems", id);
     const updated = store.update("planItems", id, { status: "todo", completed_at: null });
-    if (item.complete_source && item.source_entity_type && item.source_entity_id) {
-      const collection = sourceCollectionByType[item.source_entity_type];
-      if (collection) {
-        const openStatus = collection === "workouts" ? "planned" : collection === "entertainmentItems" ? "wishlist" : "todo";
-        const definition = collectionDefinitions[collection];
-        if (definition.fields.includes("status" as never)) {
-          store.update(collection, item.source_entity_id, { status: openStatus });
-        }
-      }
-    }
+    syncSource(item, "reopen");
     return { data: updated };
   });
 

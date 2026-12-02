@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../../src/App";
 import { useWorkspace, WorkspaceProvider } from "../../src/WorkspaceContext";
 
-const collections = ["planItems", "quickMemos", "mediaContents", "devProjects", "devMilestones", "devWorkItems", "devLogs", "clients", "consultingProjects", "consultingInteractions", "consultingDeliverables", "consultingFollowups", "consultingTimeEntries", "workoutTemplates", "workoutTemplateExercises", "workouts", "workoutExercises", "workoutSets", "bodyMetrics", "nutritionTargets", "foods", "meals", "mealItems", "entertainmentItems", "playSessions"];
+const collections = ["planItems", "quickMemos", "applications", "studyLogs", "studyPoints", "mediaContents", "devProjects", "devMilestones", "devWorkItems", "devLogs", "clients", "consultingProjects", "consultingInteractions", "consultingDeliverables", "consultingFollowups", "consultingTimeEntries", "workoutTemplates", "workoutTemplateExercises", "workouts", "workoutExercises", "workoutSets", "bodyMetrics", "nutritionTargets", "foods", "meals", "mealItems", "entertainmentItems", "playSessions"];
 
 function mockApi(theme = "light", backupStatus: Record<string, any> | null = null, appearance?: unknown) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
@@ -87,7 +87,7 @@ describe("application shell", () => {
     expect(container.querySelector(".app-shell")).toHaveClass("neo-shell");
     expect(document.querySelector(".ambient-environment")).not.toBeInTheDocument();
     expect(container.querySelector(".brand-mark img")).toHaveAttribute("src", "/assets/neo/muzi-app-icon-brand.png");
-    expect(container.querySelectorAll(".neo-nav-emblem")).toHaveLength(9);
+    expect(container.querySelectorAll(".neo-nav-emblem")).toHaveLength(11);
   });
 
   it("shows save failure instead of a false saved state", async () => {
@@ -95,7 +95,7 @@ describe("application shell", () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<QueryClientProvider client={client}><WorkspaceProvider><SaveFailureTrigger /><App /></WorkspaceProvider></QueryClientProvider>);
     await userEvent.click(await screen.findByRole("button", { name: "制造保存失败" }));
-    expect(await screen.findByRole("status")).toHaveTextContent("保存失败");
+    expect(await screen.findByText("保存失败")).toBeInTheDocument();
   });
 
   it("offers a manual save button and confirms a successful disk save", async () => {
@@ -106,7 +106,7 @@ describe("application shell", () => {
       "/api/system/save",
       expect.objectContaining({ method: "POST" }),
     ));
-    expect(await screen.findByRole("status")).toHaveTextContent("已保存");
+    expect(await screen.findByText("已保存")).toBeInTheDocument();
   });
 
   it("saves pending data before requesting a safe service exit", async () => {

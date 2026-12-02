@@ -169,7 +169,11 @@ export class AppStore {
     if (!collection) return null;
     try {
       const row = this.get(collection, id);
-      return String(row[collectionDefinitions[collection].title] ?? "");
+      const label = String(row[collectionDefinitions[collection].title] ?? "");
+      // 计划行里需要看得出这条是面试还是复习，而不只是来源记录的名字。
+      if (type === "application") return `面试 · ${label}`;
+      if (type === "study_point") return `复习 · ${label}`;
+      return label;
     } catch {
       return null;
     }

@@ -7,6 +7,30 @@ export const collectionDefinitions = {
     fields: ["title", "plan_date", "start_time", "estimated_minutes", "priority", "status", "source_module", "source_entity_type", "source_entity_id", "complete_source", "notes", "completed_at"],
     search: ["title", "notes"],
   },
+  applications: {
+    table: "applications",
+    title: "title",
+    module: "applications",
+    required: ["company", "position"],
+    fields: ["title", "company", "position", "location", "job_duties", "requirements", "status", "applied_date", "channel", "interview_at", "interview_round", "interview_mode", "notes"],
+    search: ["title", "company", "position", "location", "requirements", "job_duties", "notes"],
+  },
+  studyLogs: {
+    table: "study_logs",
+    title: "subject",
+    module: "study",
+    required: ["subject", "log_date"],
+    fields: ["subject", "log_date", "minutes", "summary"],
+    search: ["subject", "summary"],
+  },
+  studyPoints: {
+    table: "study_points",
+    title: "name",
+    module: "study",
+    required: ["log_id", "name"],
+    fields: ["log_id", "name", "mastery", "kind", "scenario", "sort_order"],
+    search: ["name", "scenario"],
+  },
   quickMemos: {
     table: "quick_memos",
     title: "content",
@@ -208,6 +232,8 @@ export function isCollectionName(value: string): value is CollectionName {
 }
 
 export const sourceCollectionByType: Record<string, CollectionName> = {
+  application: "applications",
+  study_point: "studyPoints",
   media_content: "mediaContents",
   dev_work_item: "devWorkItems",
   consulting_deliverable: "consultingDeliverables",

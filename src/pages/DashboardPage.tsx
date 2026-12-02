@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { Check, Clock, ArrowRight, NotePencil, CalendarBlank, Plus, Barbell, ListPlus, Bug, ForkKnife } from "@phosphor-icons/react";
 import { api } from "../api";
 import { useWorkspace } from "../WorkspaceContext";
-import { localDate, formatDuration, formatDate, classNames } from "../utils";
+import { localDate, formatDuration, formatDate, formatDateTime, addDays, classNames } from "../utils";
 import { Badge, Button, EmptyState, ErrorState, PageHeader, Section, Skeleton } from "../components/ui";
 import { ModuleArtwork, type ModuleArtworkName } from "../components/ModuleArtwork";
 
@@ -77,6 +77,7 @@ export function DashboardPage() {
         <button onClick={() => navigate("/fitness?new=workout")}><Barbell size={17} />记录训练</button>
         <button onClick={() => navigate("/diet?new=meal")}><ForkKnife size={17} />记录饮食</button>
       </nav>
+      <DashboardPulse applications={data.applications} studyLogs={data.studyLogs} studyPoints={data.studyPoints} date={date} onNavigate={navigate} />
       <div className="dashboard-grid">
         <div className="dashboard-primary">
           <Section title="今日时间线" description="有明确开始时间的事项" action={<Button variant="ghost" size="sm" onClick={() => navigate("/today")}>打开计划<ArrowRight size={15} /></Button>}>
@@ -106,7 +107,60 @@ export function DashboardPage() {
   );
 }
 
-const sourceRoutes: Record<string, string> = { media: "/media", development: "/development", consulting: "/consulting", fitness: "/fitness", diet: "/diet", entertainment: "/entertainment" };
+const sourceRoutes: Record<string, string> = { applications: "/applications", study: "/study", media: "/media", development: "/development", consulting: "/consulting", fitness: "/fitness", diet: "/diet", entertainment: "/entertainment" };
+
+function countStudyStreak(dates: Set<string>, today: string): number {
+  let streak = 0;
+  for (let cursor = today; dates.has(cursor) && streak < 3650; cursor = addDays(cursor, -1)) streak += 1;
+  return streak;
+}
+
+/** 求职投递与今日学习的两张速览卡：数据都从工作台快照里算，不额外请求接口。 */
+function DashboardPulse({ applications, studyLogs, studyPoints, date, onNavigate }: {
+  applications: Record<string, any>[];
+  studyLogs: Record<string, any>[];
+  studyPoints: Record<string, any>[];
+  date: string;
+  onNavigate: (to: string) => void;
+}) {
+  const waiting = applications.filter((item) => item.status === "applied").length;
+  const interviewing = applications.filter((item) => ["scheduled", "first_round", "second_round"].includes(item.status)).length;
+  const weekApplied = applications.filter((item) => String(item.applied_date ?? item.created_at ?? "").slice(0, 10) >= addDays(date, -6)).length;
+  const upcoming = applications
+    .filter((item) => item.interview_at && String(item.interview_at) >= `${date}T00:00`)
+    .reduce<Record<string, any> | undefined>((earliest, item) => (!earliest || String(item.interview_at) < String(earliest.interview_at) ? item : earliest), undefined);
+
+  const todayLogs = studyLogs.filter((log) => log.log_date === date);
+  const todayLogIds = new Set(todayLogs.map((log) => log.id));
+  const todayPoints = studyPoints.filter((point) => todayLogIds.has(point.log_id));
+  const minutes = todayLogs.reduce((sum, log) => sum + Number(log.minutes || 0), 0);
+  const mastered = todayPoints.filter((point) => point.mastery === "master").length;
+  const gap = studyPoints.filter((point) => ["need", "none"].includes(point.mastery)).length;
+  const streak = countStudyStreak(new Set(studyLogs.map((log) => log.log_date)), date);
+
+  return (
+    <div className="dashboard-pulse">
+      <button className="pulse-card" onClick={() => onNavigate("/applications")}>
+        <div className="pulse-head"><ModuleArtwork module="applications" loading="lazy" /><span>求职投递</span><ArrowRight size={16} /></div>
+        <div className="pulse-metrics">
+          <div><strong>{waiting}</strong><small>待回应</small></div>
+          <div><strong>{interviewing}</strong><small>面试进行中</small></div>
+          <div><strong>{weekApplied}</strong><small>本周新增</small></div>
+        </div>
+        <p className="pulse-foot">{upcoming ? `最近：${upcoming.company} · ${formatDateTime(upcoming.interview_at)}` : "还没有安排面试时间"}</p>
+      </button>
+      <button className="pulse-card" onClick={() => onNavigate("/study")}>
+        <div className="pulse-head"><ModuleArtwork module="study" loading="lazy" /><span>今日学习</span><ArrowRight size={16} /></div>
+        <div className="pulse-metrics">
+          <div><strong>{minutes}</strong><small>分钟</small></div>
+          <div><strong>{todayPoints.length}</strong><small>个知识点</small></div>
+          <div><strong>{mastered}/{todayPoints.length}</strong><small>已掌握</small></div>
+        </div>
+        <p className="pulse-foot">{gap ? `还有 ${gap} 个知识点待补 · 连续学习 ${streak} 天` : `没有待补的知识点 · 连续学习 ${streak} 天`}</p>
+      </button>
+    </div>
+  );
+}
 
 function PlanRow({ item, onToggle, onOpenSource }: { item: Record<string, any>; onToggle: () => Promise<any>; onOpenSource?: () => void }) {
   const done = item.status === "done";

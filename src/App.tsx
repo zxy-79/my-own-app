@@ -5,6 +5,8 @@ import { ErrorState, Skeleton } from "./components/ui";
 
 const DashboardPage = lazy(() => import("./pages/DashboardPage").then((module) => ({ default: module.DashboardPage })));
 const TodayPage = lazy(() => import("./pages/TodayPage").then((module) => ({ default: module.TodayPage })));
+const ApplicationsPage = lazy(() => import("./pages/ApplicationsPage").then((module) => ({ default: module.ApplicationsPage })));
+const StudyPage = lazy(() => import("./pages/StudyPage").then((module) => ({ default: module.StudyPage })));
 const MediaPage = lazy(() => import("./pages/MediaPage").then((module) => ({ default: module.MediaPage })));
 const DevelopmentPage = lazy(() => import("./pages/DevelopmentPage").then((module) => ({ default: module.DevelopmentPage })));
 const ConsultingPage = lazy(() => import("./pages/ConsultingPage").then((module) => ({ default: module.ConsultingPage })));
@@ -25,6 +27,8 @@ const router = createBrowserRouter([
     children: [
       { index: true, element: <LazyPage><DashboardPage /></LazyPage> },
       { path: "today", element: <LazyPage><TodayPage /></LazyPage> },
+      { path: "applications", element: <LazyPage><ApplicationsPage /></LazyPage> },
+      { path: "study", element: <LazyPage><StudyPage /></LazyPage> },
       { path: "media", element: <LazyPage><MediaPage /></LazyPage> },
       { path: "development", element: <LazyPage><DevelopmentPage /></LazyPage> },
       { path: "consulting", element: <LazyPage><ConsultingPage /></LazyPage> },
