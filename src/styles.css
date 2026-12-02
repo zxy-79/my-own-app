@@ -2201,26 +2201,37 @@ button.application-status { cursor: pointer; }
 .study-days button.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-deep); }
 .fitness-actions { display: flex; gap: 8px; }
 
-/* --- 10l. 开发日志（按天连续书写） --------------------------------------- */
-.dev-log-editor { display: grid; gap: 4px; }
-.dev-log-text {
+/* --- 10l. 开发日志（只读正文 + 弹窗编辑） -------------------------------- */
+.dev-log-day { display: grid; gap: 5px; }
+.dev-log-day + .dev-log-day { margin-top: 4px; }
+.dev-log-day header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.dev-log-day time { color: var(--text-soft); font-size: 11.5px; font-weight: 600; letter-spacing: .01em; }
+.dev-log-edit { display: inline-flex; align-items: center; gap: 3px; color: var(--text-faint); font-size: 10.5px; opacity: 0; transition: opacity 140ms ease, color 140ms ease; }
+.dev-log-day:hover .dev-log-edit, .dev-log-edit:focus-visible { opacity: 1; }
+.dev-log-edit:hover { color: var(--accent-deep); }
+.dev-log-body {
+  margin: 0;
+  color: var(--text);
+  font: 14px/1.7 var(--font-ui);
+  letter-spacing: .002em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.dev-log-history { display: grid; gap: 14px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
+.dev-log-modal { display: grid; gap: 10px; padding: 18px 20px 2px; }
+.dev-log-input {
   width: 100%;
-  min-height: 96px;
+  min-height: 220px;
   padding: 14px 16px;
   border: 1px solid var(--border);
   border-radius: var(--radius-inset);
   background: var(--surface-raised);
   color: var(--text);
   font: 14px/1.7 var(--font-ui);
-  letter-spacing: .002em;
   resize: vertical;
 }
-.dev-log-text::placeholder { color: var(--text-faint); }
-.dev-log-text:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
-.dev-log-status { min-height: 14px; color: var(--text-faint); font-size: 10.5px; text-align: right; }
-.dev-log-history { display: grid; gap: 14px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
-.dev-log-day { display: grid; gap: 6px; }
-.dev-log-day time { color: var(--text-soft); font-size: 11.5px; font-weight: 600; letter-spacing: .01em; }
+.dev-log-input::placeholder { color: var(--text-faint); }
+.dev-log-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 
 /* --- 13. 无障碍与降级 ----------------------------------------------------- */
 

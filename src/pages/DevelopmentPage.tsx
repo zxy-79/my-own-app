@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Plus, FolderOpen, GitBranch, Flag, Bug, Wrench, Lightbulb, Check, CalendarPlus, Trash } from "@phosphor-icons/react";
+import { Plus, FolderOpen, GitBranch, Flag, Bug, Wrench, Lightbulb, Check, CalendarPlus, Notebook, PencilSimple, Trash } from "@phosphor-icons/react";
 import { api } from "../api";
 import { useWorkspace } from "../WorkspaceContext";
 import { formatDate, localDate, classNames } from "../utils";
@@ -34,15 +34,27 @@ export function DevelopmentPage() {
   );
   const today = localDate();
   const todayLog = logs.find((item) => item.log_date === today);
-  const todayLogId = useRef<string | null>(null);
-  useEffect(() => { todayLogId.current = todayLog?.id ?? null; }, [projectId, todayLog?.id]);
-  const saveTodayLog = async (content: string) => {
-    if (todayLogId.current) {
-      await run(() => api.update("devLogs", todayLogId.current!, { content }));
+  const historyLogs = logs.filter((item) => item.log_date !== today);
+  const [logDialog, setLogDialog] = useState<{ date: string; log?: Record<string, any> } | null>(null);
+  const [logDraft, setLogDraft] = useState("");
+
+  const openLog = (date: string, log?: Record<string, any>) => {
+    setLogDialog({ date, log });
+    setLogDraft(log?.content ?? (date === today ? todayLog?.content ?? "" : ""));
+  };
+
+  const saveLog = async () => {
+    if (!logDialog) return;
+    const existing = logDialog.log ?? (logDialog.date === today ? todayLog : undefined);
+    const content = logDraft;
+    setLogDialog(null);
+    if (existing) {
+      if (content === existing.content) return;
+      await run(() => api.update("devLogs", existing.id, { content }));
       return;
     }
-    const created = await run(() => api.create("devLogs", { project_id: projectId, log_date: today, content }));
-    todayLogId.current = created.id;
+    if (!content.trim()) return;
+    await run(() => api.create("devLogs", { project_id: projectId, log_date: logDialog.date, content }));
   };
   return (
     <div>
@@ -52,27 +64,24 @@ export function DevelopmentPage() {
         <div className="workspace-detail">
           {project ? <>
             <div className="detail-hero"><div><span className="eyebrow">当前项目</span><h2>{project.name}</h2><p>{project.description || "尚未填写项目说明。"}</p></div><div className="detail-actions">{project.local_path ? <Button variant="secondary" size="sm" onClick={() => void api.openPath(project.local_path)}><FolderOpen size={16} />打开目录</Button> : null}{project.repository_url ? <a className="button button-secondary button-sm" href={project.repository_url} target="_blank" rel="noreferrer"><GitBranch size={16} />代码仓库</a> : null}<Button variant="ghost" size="sm" onClick={() => setDialog({ type: "project", item: project })}>编辑</Button></div></div>
-            <Section title="开发日志" description="每个项目按天连续记录，同一天再次进来就接着往下写">
-              <div className="dev-log-day">
-                <time>今天 · {dayLabel(today)}</time>
-                <LogEditor
-                  key={`${project.id}-${today}`}
-                  initial={todayLog?.content ?? ""}
-                  placeholder="今天做了什么、遇到什么问题、技术决策是什么……停在这里会自动保存"
-                  onSave={saveTodayLog}
-                />
-              </div>
-              {logs.filter((item) => item.log_date !== today).length ? (
+            <Section
+              title="开发日志"
+              description="每个项目按天连续记录，同一天再次进来就接着往下写"
+              action={<Button variant="secondary" size="sm" onClick={() => openLog(today)}><Notebook size={15} />写日志</Button>}
+            >
+              <article className="dev-log-day">
+                <header><time>今天 · {dayLabel(today)}</time></header>
+                {todayLog?.content ? <p className="dev-log-body">{todayLog.content}</p> : <p className="quiet-line">还没有日志，点右上角写一条。</p>}
+              </article>
+              {historyLogs.length ? (
                 <div className="dev-log-history">
-                  {logs.filter((item) => item.log_date !== today).map((item) => (
+                  {historyLogs.map((item) => (
                     <article className="dev-log-day" key={item.id}>
-                      <time>{dayLabel(item.log_date)}</time>
-                      <LogEditor
-                        key={item.id}
-                        initial={item.content ?? ""}
-                        placeholder="补一句……"
-                        onSave={(content) => run(() => api.update("devLogs", item.id, { content }))}
-                      />
+                      <header>
+                        <time>{dayLabel(item.log_date)}</time>
+                        <button type="button" className="text-button dev-log-edit" title={`编辑 ${dayLabel(item.log_date)} 的日志`} onClick={() => openLog(item.log_date, item)}><PencilSimple size={13} />编辑</button>
+                      </header>
+                      <p className="dev-log-body">{item.content}</p>
                     </article>
                   ))}
                 </div>
@@ -87,7 +96,28 @@ export function DevelopmentPage() {
           </> : null}
         </div>
       </div>}
-      <DevelopmentDialog dialog={dialog} project={project} milestones={milestones} close={close} run={run} />
+      <Modal
+        open={Boolean(logDialog)}
+        title="记录开发日志"
+        description={logDialog ? `${dayLabel(logDialog.date)} · 只有点保存才会写入` : ""}
+        wide
+        onClose={() => setLogDialog(null)}
+      >
+        <div className="dev-log-modal">
+          <textarea
+            className="dev-log-input"
+            rows={10}
+            autoFocus
+            value={logDraft}
+            placeholder="今天做了什么、遇到什么问题、技术决策是什么……"
+            onChange={(event) => setLogDraft(event.target.value)}
+          />
+          <footer className="modal-actions">
+            <Button variant="ghost" onClick={() => setLogDialog(null)}>取消</Button>
+            <Button onClick={() => void saveLog().catch(() => undefined)}>保存</Button>
+          </footer>
+        </div>
+      </Modal>      <DevelopmentDialog dialog={dialog} project={project} milestones={milestones} close={close} run={run} />
     </div>
   );
 }
@@ -99,46 +129,6 @@ function WorkItem({ item, milestone, onEdit, onDone, onPlan, onDelete }: any) {
 
 function dayLabel(date: string): string {
   return new Intl.DateTimeFormat("zh-CN", { month: "long", day: "numeric", weekday: "long" }).format(new Date(`${date}T12:00:00`));
-}
-
-/** 按天连续的日志框：停下打字自动保存，切到别的日期会换一个新的实例。 */
-function LogEditor({ initial, placeholder, onSave }: { initial: string; placeholder: string; onSave: (content: string) => Promise<unknown> }) {
-  const [value, setValue] = useState(initial);
-  const [status, setStatus] = useState<"idle" | "saving" | "saved">("idle");
-  const savedRef = useRef(initial);
-
-  const save = useCallback(async () => {
-    if (value === savedRef.current) return;
-    setStatus("saving");
-    try {
-      await onSave(value);
-      savedRef.current = value;
-      setStatus("saved");
-    } catch {
-      setStatus("idle");
-    }
-  }, [onSave, value]);
-
-  useEffect(() => {
-    if (value === savedRef.current) return;
-    const timer = window.setTimeout(() => void save(), 700);
-    return () => window.clearTimeout(timer);
-  }, [save, value]);
-
-  const rows = Math.max(4, Math.min(16, value.split("\n").length + 2));
-  return (
-    <div className="dev-log-editor">
-      <textarea
-        className="dev-log-text"
-        rows={rows}
-        value={value}
-        placeholder={placeholder}
-        onChange={(event) => setValue(event.target.value)}
-        onBlur={() => void save()}
-      />
-      <span className="dev-log-status" aria-live="polite">{status === "saving" ? "正在保存…" : status === "saved" ? "已保存" : ""}</span>
-    </div>
-  );
 }
 
 function DevelopmentDialog({ dialog, project, milestones, close, run }: any) {
