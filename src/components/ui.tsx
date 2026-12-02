@@ -69,18 +69,26 @@ export function Modal({ title, description, open, onClose, children, wide = fals
   wide?: boolean;
 }) {
   const modalRef = useRef<HTMLElement>(null);
+  // onClose 常是内联箭头函数，每次渲染都会换新引用；用它做 effect 依赖会让
+  // 输入框每敲一个键都重跑一次聚焦，把光标抢回关闭键。所以放进 ref，effect 只看 open。
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
   const titleId = useId();
   const descriptionId = useId();
   useEffect(() => {
     if (!open) return;
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const frame = window.requestAnimationFrame(() => {
+      // 打开时优先落在输入框上，可以直接开始打字；没有输入框才退回到按钮。
       const first = modalRef.current?.querySelector<HTMLElement>("[autofocus]")
-        ?? modalRef.current?.querySelector<HTMLElement>("button, input, textarea, select, [tabindex]:not([tabindex='-1'])");
+        ?? modalRef.current?.querySelector<HTMLElement>("input, textarea, select")
+        ?? modalRef.current?.querySelector<HTMLElement>("button, [tabindex]:not([tabindex='-1'])");
       first?.focus();
     });
     const handler = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") onCloseRef.current();
       if (event.key !== "Tab" || !modalRef.current) return;
       const focusable = [...modalRef.current.querySelectorAll<HTMLElement>("button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), [tabindex]:not([tabindex='-1'])")];
       if (!focusable.length) return;
@@ -95,7 +103,7 @@ export function Modal({ title, description, open, onClose, children, wide = fals
       document.removeEventListener("keydown", handler);
       previousFocus?.focus();
     };
-  }, [open, onClose]);
+  }, [open]);
   if (!open) return null;
   return (
     <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>

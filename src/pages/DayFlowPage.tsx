@@ -319,9 +319,9 @@ export function DayFlowPage() {
 
       <Modal open={manualOpen} title="手动补记一段时间" description={`记录在 ${formatDate(selectedDate)} 的进度`} onClose={() => setManualOpen(false)}>
         <div className="dayflow-manual">
+          <label className="dayflow-manual-title"><span>做了什么</span><input value={draft.title} placeholder="例如：整理笔记" onChange={(event) => setDraft({ ...draft, title: event.target.value })} /></label>
           <label><span>开始</span><input type="time" value={draft.start} onChange={(event) => setDraft({ ...draft, start: event.target.value })} /></label>
           <label><span>结束</span><input type="time" value={draft.end} onChange={(event) => setDraft({ ...draft, end: event.target.value })} /></label>
-          <label className="dayflow-manual-title"><span>做了什么</span><input value={draft.title} placeholder="例如：整理笔记" onChange={(event) => setDraft({ ...draft, title: event.target.value })} /></label>
           <footer className="modal-actions">
             <Button variant="ghost" onClick={() => setManualOpen(false)}>取消</Button>
             <Button onClick={() => void addManualEntry()}><CalendarBlank size={16} />保存这段</Button>
