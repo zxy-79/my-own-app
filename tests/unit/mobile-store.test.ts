@@ -13,6 +13,7 @@ import {
   startTimer,
   togglePlan,
   updateEntry,
+  updatePlan,
 } from "../../src/mobile/store";
 import { localDate, resolveRange } from "../../src/mobile/model";
 
@@ -69,6 +70,19 @@ describe("手机端本地存储", () => {
     expect(updated.title).toBe("整理资料（改）");
     expect(updated.minutes).toBe(50);
     expect(updated.crosses_midnight).toBe(1);
+  });
+
+  it("编辑计划：改时间与优先级；清空时间按当前时刻补上", async () => {
+    const plan = await addPlan({ title: "写周报", start_time: "09:00" }, today);
+    await updatePlan(plan.id, { title: "写周报（改）", start: "10:30", priority: "high" });
+    let [row] = await listPlans(today);
+    expect(row.title).toBe("写周报（改）");
+    expect(row.start_time).toBe("10:30");
+    expect(row.priority).toBe("high");
+
+    await updatePlan(plan.id, { title: row.title, start: "", priority: row.priority });
+    [row] = await listPlans(today);
+    expect(row.start_time).toMatch(/^\d{2}:\d{2}$/);
   });
 
   it("导出包含当天全部记录，导出后不再提示未导出", async () => {

@@ -23,7 +23,7 @@ export async function addPlan(input: { title: string; start_time?: string | null
     id: newId(),
     title: input.title.trim(),
     plan_date: date,
-    start_time: input.start_time || null,
+    start_time: input.start_time || clockNow(),
     priority: input.priority ?? "medium",
     status: "todo",
     completed_at: null,
@@ -35,6 +35,18 @@ export async function addPlan(input: { title: string; start_time?: string | null
   return plan;
 }
 
+export async function updatePlan(id: string, input: { title: string; start?: string | null; priority: MobilePlan["priority"] }): Promise<void> {
+  const all = await getAllRecords<MobilePlan>("plans");
+  const plan = all.find((item) => item.id === id);
+  if (!plan) return;
+  await putRecord("plans", {
+    ...plan,
+    title: input.title.trim() || plan.title,
+    start_time: input.start || clockNow(),
+    priority: input.priority,
+    updated_at: stamp(),
+  });
+}
 export async function togglePlan(id: string): Promise<void> {
   const all = await getAllRecords<MobilePlan>("plans");
   const plan = all.find((item) => item.id === id);

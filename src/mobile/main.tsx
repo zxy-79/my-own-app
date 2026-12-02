@@ -8,3 +8,10 @@ createRoot(document.getElementById("mobile-root")!).render(
     <MobileApp />
   </StrictMode>,
 );
+
+// 离线壳：只有在 https 或 localhost 下 serviceWorker 才可用
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/mobile-sw.js", { scope: "/" }).catch(() => undefined);
+  });
+}

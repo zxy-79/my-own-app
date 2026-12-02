@@ -25,6 +25,7 @@ import {
   startTimer,
   togglePlan,
   updateEntry,
+  updatePlan,
 } from "./store";
 
 type Editing = { id: string; title: string; start: string; end: string };
@@ -38,6 +39,7 @@ export function MobileApp() {
   const [draft, setDraft] = useState({ title: "", start: "", priority: "medium" as MobilePlan["priority"] });
   const [manual, setManual] = useState<{ open: boolean; title: string; start: string; end: string }>({ open: false, title: "", start: "09:00", end: "09:30" });
   const [editing, setEditing] = useState<Editing | null>(null);
+  const [editingPlan, setEditingPlan] = useState<{ id: string; title: string; start: string; priority: MobilePlan["priority"] } | null>(null);
   const [pending, setPending] = useState(0);
   const [flash, setFlash] = useState("");
 
@@ -130,12 +132,12 @@ export function MobileApp() {
           {plans.map((plan) => {
             const running = active?.source === "plan" && active.ref_id === plan.id;
             return (
-              <div className={`m-row ${plan.status === "done" ? "is-done" : ""}`} key={plan.id}>
+              <div className={`m-row ${plan.status === "done" ? "is-done" : ""}`} key={plan.id} role="button" tabIndex={0} onClick={() => setEditingPlan({ id: plan.id, title: plan.title, start: plan.start_time ?? "", priority: plan.priority })}>
                 <button
                   type="button"
                   className={`m-check ${plan.status === "done" ? "is-on" : ""}`}
                   aria-label={plan.status === "done" ? "取消完成" : "完成"}
-                  onClick={() => void act(() => togglePlan(plan.id))}
+                  onClick={(event) => { event.stopPropagation(); void act(() => togglePlan(plan.id)); }}
                 >
                   {plan.status === "done" ? <Check size={12} weight="bold" /> : null}
                 </button>
@@ -146,13 +148,11 @@ export function MobileApp() {
                 {running ? (
                   <span className="m-running">计时中</span>
                 ) : plan.status === "done" ? null : (
-                  <button type="button" className="m-start" aria-label={`开始 ${plan.title}`} onClick={() => void act(() => startTimer({ title: plan.title, source: "plan", ref_id: plan.id }))}>
+                  <button type="button" className="m-start" aria-label={`开始 ${plan.title}`} onClick={(event) => { event.stopPropagation(); void act(() => startTimer({ title: plan.title, source: "plan", ref_id: plan.id })); }}>
                     <Play size={12} weight="fill" />
                   </button>
                 )}
-                <button type="button" className="m-remove" aria-label={`删除 ${plan.title}`} onClick={() => void act(() => removePlan(plan.id))}>
-                  <Trash size={13} />
-                </button>
+
               </div>
             );
           })}
@@ -221,7 +221,31 @@ export function MobileApp() {
         </div>
       ) : null}
 
+      {editingPlan ? (
+        <div className="m-sheet" role="dialog" aria-modal="true">
+          <div className="m-sheet-body">
+            <h3>编辑规划</h3>
+            <label>做什么<input value={editingPlan.title} onChange={(event) => setEditingPlan({ ...editingPlan, title: event.target.value })} /></label>
+            <div className="m-sheet-row">
+              <label>开始时间<input type="time" value={editingPlan.start} onChange={(event) => setEditingPlan({ ...editingPlan, start: event.target.value })} /></label>
+              <label>优先级<select value={editingPlan.priority} onChange={(event) => setEditingPlan({ ...editingPlan, priority: event.target.value as MobilePlan["priority"] })}>
+                <option value="high">高</option>
+                <option value="medium">普通</option>
+                <option value="low">低</option>
+              </select></label>
+            </div>
+            <p className="m-sheet-note">不填开始时间，保存时按当前时刻记</p>
+            <div className="m-sheet-actions">
+              <button type="button" className="m-danger" onClick={() => { const id = editingPlan.id; setEditingPlan(null); void act(() => removePlan(id), "已删除"); }}><Trash size={14} />删除</button>
+              <button type="button" className="m-ghost" onClick={() => setEditingPlan(null)}>取消</button>
+              <button type="button" className="m-primary" onClick={() => { const target = editingPlan; setEditingPlan(null); void act(() => updatePlan(target.id, target), "已更新"); }}>保存</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
       {editing ? (
+
         <div className="m-sheet" role="dialog" aria-modal="true">
           <div className="m-sheet-body">
             <h3>编辑这段</h3>
