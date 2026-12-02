@@ -43,16 +43,25 @@ const routeMeta: Record<string, { label: string; module: ModuleArtworkName; tone
 };
 
 export function AppLayout() {
-  const { data, saveNow, saveStatus } = useWorkspace();
+  const { data, run, saveNow, saveStatus } = useWorkspace();
   const location = useLocation();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [nameDraft, setNameDraft] = useState<string | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
   const [exitState, setExitState] = useState<"idle" | "saving" | "done" | "error">("idle");
   const system = useQuery({ queryKey: ["system"], queryFn: api.systemStatus, staleTime: 30_000 });
   const currentPage = routeMeta[location.pathname] ?? routeMeta["/"];
   const appearance = normalizeAppearance(data.settings.appearance);
+  const appName = String(data.settings.appName ?? "").trim() || "木子工作台";
+  const saveAppName = async () => {
+    if (nameDraft === null) return;
+    const next = nameDraft.trim();
+    setNameDraft(null);
+    if (next === String(data.settings.appName ?? "")) return;
+    await run(() => api.saveSettings({ appName: next })).catch(() => undefined);
+  };
   const theme = data.settings.theme === "dark" ? "dark" : "light";
   const ambientScene = chooseAmbientScene(currentPage.module, theme);
 
@@ -60,6 +69,10 @@ export function AppLayout() {
     document.documentElement.dataset.theme = theme;
     document.documentElement.dataset.appearance = appearance;
   }, [appearance, theme]);
+
+  useEffect(() => {
+    document.title = appName;
+  }, [appName]);
 
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
@@ -137,7 +150,7 @@ export function AppLayout() {
       <a className="skip-link" href="#main-content">跳到主要内容</a>
       {mobileNavOpen ? <div className="sidebar-backdrop" role="presentation" onClick={() => setMobileNavOpen(false)} /> : null}
       <aside className={classNames("sidebar", "glass-regular", mobileNavOpen && "is-open")}>
-        <div className="brand"><div className="brand-mark" aria-hidden="true"><img src={appearance === "neo" ? "/assets/neo/muzi-app-icon-brand.png" : "/assets/brand/muzi-mark.svg"} alt="" draggable={false} /></div><div className="brand-copy"><strong>木子工作台</strong><span>本地个人空间</span></div>{appearance === "neo" ? <span className="brand-edition">NEO / PERSONAL CONTROL DESK</span> : null}</div>
+        <div className="brand"><div className="brand-mark" aria-hidden="true"><img src={appearance === "neo" ? "/assets/neo/muzi-app-icon-brand.png" : "/assets/brand/muzi-mark.svg"} alt="" draggable={false} /></div><div className="brand-copy">{nameDraft === null ? <strong className="brand-name" title="双击修改名称" onDoubleClick={() => setNameDraft(appName)}>{appName}</strong> : <input className="brand-name-input" aria-label="应用名称" autoFocus value={nameDraft} onFocus={(event) => event.currentTarget.select()} onChange={(event) => setNameDraft(event.target.value)} onBlur={() => void saveAppName()} onKeyDown={(event) => { if (event.key === "Enter") void saveAppName(); if (event.key === "Escape") setNameDraft(null); }} />}<span>本地个人空间</span></div>{appearance === "neo" ? <span className="brand-edition">NEO / PERSONAL CONTROL DESK</span> : null}</div>
         <Button className="quick-create" onClick={() => setQuickOpen(true)}><Plus size={18} />快速新增</Button>
         <SidebarNav appearance={appearance} />
         <div className="sidebar-foot">

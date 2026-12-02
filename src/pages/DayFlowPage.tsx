@@ -26,6 +26,7 @@ type PlanRow = {
   canComplete: boolean;
   time: string | null;
   doneAt: string | null;
+  priority: string;
   onComplete?: () => void;
   onStart?: () => void;
   target?: TimerTarget;
@@ -70,6 +71,7 @@ export function DayFlowPage() {
       const done = item.status === "done";
       rows.push({
         key: `plan-${item.id}`,
+        priority: item.priority ?? "medium",
         module: "今日计划",
         title: item.display_title || item.title,
         detail: item.start_time ? `${item.start_time} 开始` : "待安排",
@@ -85,6 +87,7 @@ export function DayFlowPage() {
       const done = workout.status === "completed";
       rows.push({
         key: `fitness-${workout.id}`,
+        priority: "medium",
         module: "健身",
         title: workout.name,
         detail: done ? "已完成" : workout.status === "in_progress" ? "进行中" : "已安排",
@@ -101,6 +104,7 @@ export function DayFlowPage() {
     for (const log of data.studyLogs.filter((value) => value.log_date === selectedDate)) {
       rows.push({
         key: `study-${log.id}`,
+        priority: "medium",
         module: "学习",
         title: `学习 · ${log.subject}`,
         detail: log.minutes ? `已学 ${formatDuration(log.minutes)}` : "还没有记时长",
@@ -115,6 +119,7 @@ export function DayFlowPage() {
       for (const game of data.entertainmentItems.filter((value) => ["wishlist", "playing", "paused"].includes(value.status))) {
         rows.push({
           key: `game-${game.id}`,
+          priority: "medium",
           module: "游戏娱乐",
           title: game.name,
           detail: game.status === "wishlist" ? "想玩（还没开始）" : game.status === "paused" ? "暂停中" : "进行中",
@@ -134,6 +139,7 @@ export function DayFlowPage() {
       if (scheduled) continue;
       rows.push({
         key: `template-${template.id}`,
+        priority: "medium",
         module: "健身 · 计划",
         title: template.name,
         detail: template.body_part ? `按模板安排 · ${template.body_part}` : "按模板安排",
@@ -154,7 +160,9 @@ export function DayFlowPage() {
         // 已完成的整组排到末尾，组内按完成时间从早到晚。
         if (a.done !== b.done) return a.done ? 1 : -1;
         if (a.done) return String(a.doneAt ?? "").localeCompare(String(b.doneAt ?? ""));
-        // 未完成的按开始时间；没填时间的按当前时刻参与排序。
+        // 未完成：先看优先级（高 > 普通 > 低），同级再按开始时间，没填时间的按当前时刻。
+        const rank = (value: string) => (value === "high" ? 0 : value === "low" ? 2 : 1);
+        if (rank(a.priority) !== rank(b.priority)) return rank(a.priority) - rank(b.priority);
         const left = a.time ?? nowClock;
         const right = b.time ?? nowClock;
         return left === right ? 0 : left.localeCompare(right);
