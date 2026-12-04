@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BookOpen, CaretRight, CheckSquare, Eye, FolderSimple, MagnifyingGlass, PencilSimple, Plus, Trash, X } from "@phosphor-icons/react";
+import { BookOpen, CaretDown, CaretRight, CheckSquare, Eye, FileText, FolderSimple, MagnifyingGlass, PencilSimple, Plus, Trash, X } from "@phosphor-icons/react";
 import { api } from "../api";
-import type { CollectionName } from "../types";
 import { useWorkspace } from "../WorkspaceContext";
 import { classNames, formatDate } from "../utils";
 import { ConfirmDialog, PageHeader } from "../components/ui";
+import type { CollectionName, Entity } from "../types";
 
 const PRIORITIES = [
   { value: "high", label: "高" },
@@ -13,13 +13,12 @@ const PRIORITIES = [
 ] as const;
 
 const priorityRank = (value: string) => (value === "high" ? 0 : value === "low" ? 2 : 1);
-const stamp = () => new Date().toISOString();
+const text = (value: unknown) => String(value ?? "");
 
-/** 极简 Markdown 渲染：标题、列表、代码块、行内代码、加粗。够用即可。 */
+/** 极简 Markdown 渲染：标题、列表、代码块、行内代码、加粗、链接。 */
 function renderMarkdown(source: string): string {
-  const escape = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  const blocks = escape(source).split(/```/);
-  return blocks.map((block, index) => {
+  const escape = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return escape(source).split(/```/).map((block, index) => {
     if (index % 2 === 1) return `<pre class="kb-code"><code>${block.replace(/^\n/, "")}</code></pre>`;
     return block.split(/\n{2,}/).map((paragraph) => {
       const lines = paragraph.split("\n").filter((line) => line.trim().length > 0);
@@ -37,12 +36,14 @@ function renderMarkdown(source: string): string {
   }).join("");
 }
 
-function inline(text: string): string {
-  return text
+function inline(value: string): string {
+  return value
     .replace(/`([^`]+)`/g, '<code class="kb-inline-code">$1</code>')
     .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
     .replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer">$1</a>');
 }
+
+type CreateTarget = { kind: "base" } | { kind: "group"; baseId: string } | { kind: "note"; baseId: string; groupId: string };
 
 export function KnowledgePage() {
   const { data, run } = useWorkspace();
@@ -50,11 +51,11 @@ export function KnowledgePage() {
   const groups = data.knowledgeGroups;
   const notes = data.knowledgeNotes;
 
-  const [baseId, setBaseId] = useState<string | null>(null);
-  const [groupId, setGroupId] = useState<string | null>(null);
   const [noteId, setNoteId] = useState<string | null>(null);
+  const [expandedBases, setExpandedBases] = useState<string[]>([]);
+  const [expandedGroups, setExpandedGroups] = useState<string[]>([]);
   const [query, setQuery] = useState("");
-  const [creating, setCreating] = useState<string | null>(null);
+  const [creating, setCreating] = useState<CreateTarget | null>(null);
   const [createValue, setCreateValue] = useState("");
   const [renaming, setRenaming] = useState<{ collection: CollectionName; id: string; value: string } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<{ collection: CollectionName; id: string; name: string; blocked: boolean } | null>(null);
@@ -64,31 +65,32 @@ export function KnowledgePage() {
   const [draft, setDraft] = useState<{ title: string; content: string; tags: string; priority: string } | null>(null);
 
   const currentNote = notes.find((note) => note.id === noteId) ?? null;
-  const hideGroups = !baseId;
-  const hideNotes = !groupId;
+  const keyword = query.trim().toLowerCase();
 
-  const baseGroups = useMemo(
-    () => groups.filter((group) => group.base_id === baseId).sort((a, b) => Number(a.sort_order ?? 0) - Number(b.sort_order ?? 0) || String(a.name).localeCompare(String(b.name))),
-    [groups, baseId],
+  const sortedBases = useMemo(
+    () => [...bases].sort((a, b) => Number(a.sort_order ?? 0) - Number(b.sort_order ?? 0) || text(a.name).localeCompare(text(b.name))),
+    [bases],
   );
 
-  const groupNotes = useMemo(() => {
-    const scoped = notes.filter((note) => (groupId ? note.group_id === groupId : false));
-    const keyword = query.trim().toLowerCase();
-    const filtered = keyword
-      ? scoped.filter((note) => [note.title, note.content, note.tags].some((value) => String(value ?? "").toLowerCase().includes(keyword)))
-      : scoped;
-    return [...filtered].sort((a, b) => priorityRank(String(a.priority ?? "medium")) - priorityRank(String(b.priority ?? "medium")) || String(a.title).localeCompare(String(b.title)));
-  }, [notes, groupId, query]);
+  const groupsOf = (baseId: string) => groups
+    .filter((group) => group.base_id === baseId)
+    .sort((a, b) => Number(a.sort_order ?? 0) - Number(b.sort_order ?? 0) || text(a.name).localeCompare(text(b.name)));
 
-  // 选中笔记时把内容装进编辑区
+  const notesOf = (groupId: string) => notes
+    .filter((note) => note.group_id === groupId)
+    .sort((a, b) => priorityRank(text(a.priority ?? "medium")) - priorityRank(text(b.priority ?? "medium")) || text(a.title).localeCompare(text(b.title)));
+
+  const matches = (note: Entity) => !keyword || [note.title, note.content, note.tags].some((value) => text(value).toLowerCase().includes(keyword));
+
+  const toggleBase = (id: string) => setExpandedBases((list) => list.includes(id) ? list.filter((item) => item !== id) : [...list, id]);
+  const toggleGroup = (id: string) => setExpandedGroups((list) => list.includes(id) ? list.filter((item) => item !== id) : [...list, id]);
+
   useEffect(() => {
     if (!currentNote) { setDraft(null); return; }
-    setDraft({ title: String(currentNote.title ?? ""), content: String(currentNote.content ?? ""), tags: String(currentNote.tags ?? ""), priority: String(currentNote.priority ?? "medium") });
+    setDraft({ title: text(currentNote.title), content: text(currentNote.content), tags: text(currentNote.tags), priority: text(currentNote.priority || "medium") });
     setPreview(false);
   }, [currentNote?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // 自动保存：停手 800ms 落库
   const saveTimer = useRef<number | null>(null);
   const skipSave = useRef(true);
   useEffect(() => {
@@ -101,19 +103,24 @@ export function KnowledgePage() {
     return () => { if (saveTimer.current) window.clearTimeout(saveTimer.current); };
   }, [draft, noteId, run]);
 
-  const createNode = async (collection: "knowledgeBases" | "knowledgeGroups" | "knowledgeNotes", values: Record<string, unknown>) => {
-    const created = await run(() => api.create(collection, { ...values, created_at: stamp() }));
-    if (collection === "knowledgeBases") { setBaseId(created.id); setGroupId(null); setNoteId(null); }
-    if (collection === "knowledgeGroups") { setGroupId(created.id); setNoteId(null); }
-    if (collection === "knowledgeNotes") { setNoteId(created.id); }
-    return created;
-  };
-
-  const removeNode = async (collection: CollectionName, id: string) => {
-    await run(() => api.remove(collection, id));
-    if (collection === "knowledgeBases") { setBaseId(null); setGroupId(null); setNoteId(null); }
-    if (collection === "knowledgeGroups") { setGroupId(null); setNoteId(null); }
-    if (collection === "knowledgeNotes") { setNoteId(null); setSelected((list) => list.filter((item) => item !== id)); }
+  const submitCreate = async () => {
+    const name = createValue.trim();
+    if (!creating || !name) return;
+    const target = creating;
+    setCreating(null);
+    setCreateValue("");
+    if (target.kind === "base") {
+      const created = await run(() => api.create("knowledgeBases", { name, sort_order: bases.length }));
+      setExpandedBases((list) => [...list, created.id]);
+    }
+    if (target.kind === "group") {
+      const created = await run(() => api.create("knowledgeGroups", { base_id: target.baseId, name, sort_order: groupsOf(target.baseId).length }));
+      setExpandedGroups((list) => [...list, created.id]);
+    }
+    if (target.kind === "note") {
+      const created = await run(() => api.create("knowledgeNotes", { base_id: target.baseId, group_id: target.groupId, title: name, content: "", tags: "", priority: "medium", sort_order: notesOf(target.groupId).length }));
+      setNoteId(created.id);
+    }
   };
 
   const askDelete = (collection: CollectionName, id: string, name: string) => {
@@ -125,102 +132,155 @@ export function KnowledgePage() {
     setConfirmDelete({ collection, id, name, blocked });
   };
 
+  const removeNode = async (collection: CollectionName, id: string) => {
+    await run(() => api.remove(collection, id));
+    if (collection === "knowledgeNotes") setNoteId(null);
+    if (collection === "knowledgeGroups") setExpandedGroups((list) => list.filter((item) => item !== id));
+    if (collection === "knowledgeBases") setExpandedBases((list) => list.filter((item) => item !== id));
+  };
+
   const removeSelected = async () => {
     const ids = [...selected];
     setSelected([]);
     setSelecting(false);
     for (const id of ids) await run(() => api.remove("knowledgeNotes", id));
+    if (ids.includes(String(noteId))) setNoteId(null);
   };
 
-  const columns = [
-    {
-      key: "bases",
-      title: "知识库",
-      icon: <BookOpen size={14} />,
-      visible: true,
-      items: bases.map((base) => ({ id: base.id, name: String(base.name), sub: `${groups.filter((group) => group.base_id === base.id).length} 组` })),
-      activeId: baseId,
-      onSelect: (id: string) => { setBaseId(id); setGroupId(null); setNoteId(null); },
-      onCollapse: () => undefined,
-      create: (name: string) => createNode("knowledgeBases", { name, sort_order: bases.length }),
-      emptyHint: "还没有知识库，点右上角新建",
-    },
-    {
-      key: "groups",
-      title: "分组",
-      icon: <FolderSimple size={14} />,
-      visible: !hideGroups,
-      items: baseGroups.map((group) => ({ id: group.id, name: String(group.name), sub: `${notes.filter((note) => note.group_id === group.id).length} 篇` })),
-      activeId: groupId,
-      onSelect: (id: string) => { setGroupId(id); setNoteId(null); },
-      onCollapse: () => { setGroupId(null); setNoteId(null); },
-      create: (name: string) => createNode("knowledgeGroups", { base_id: baseId, name, sort_order: baseGroups.length }),
-      emptyHint: "这个库还没有分组，点右上角新建",
-    },
-    {
-      key: "notes",
-      title: "笔记",
-      icon: <PencilSimple size={14} />,
-      visible: !hideNotes,
-      items: groupNotes.map((note) => ({ id: note.id, name: String(note.title), sub: String(note.tags || "").trim() })),
-      activeId: noteId,
-      onSelect: (id: string) => setNoteId(id),
-      onCollapse: () => { setNoteId(null); },
-      create: (name: string) => createNode("knowledgeNotes", { base_id: baseId, group_id: groupId, title: name, content: "", tags: "", priority: "medium", sort_order: groupNotes.length }),
-      emptyHint: "这个分组还没有笔记，点右上角新建",
-    },
-  ].filter((column) => column.visible);
+  const confirmRename = () => {
+    if (!renaming) return;
+    const { collection, id, value } = renaming;
+    if (!value.trim()) return;
+    setRenaming(null);
+    void run(() => api.update(collection, id, collection === "knowledgeNotes" ? { title: value.trim() } : { name: value.trim() }));
+  };
+
+  const renderCreateInput = (target: CreateTarget, depth: number, placeholder: string) => (
+    <div className="kb-create" style={{ paddingLeft: 10 + depth * 14 }} key={`create-${placeholder}`}>
+      <input autoFocus value={createValue} placeholder={placeholder}
+        onChange={(event) => setCreateValue(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") { setCreating(null); setCreateValue(""); }
+          if (event.key === "Enter") void submitCreate();
+        }}
+        onBlur={() => { if (!createValue.trim()) setCreating(null); }}
+        data-target={target.kind}
+      />
+    </div>
+  );
 
   return (
     <div className="kb-page">
-      <PageHeader eyebrow="随手记下的知识" title="知识库" description="按库、分组整理知识点；写下的内容自动保存，支持标签与优先级。"
+      <PageHeader eyebrow="随手记下的知识" title="知识库" description="库 → 分组 → 笔记，逐级展开；写下的内容自动保存，支持标签与优先级。"
         actions={<div className="kb-search"><MagnifyingGlass size={14} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜笔记标题、正文、标签" />{query ? <button type="button" aria-label="清空搜索" onClick={() => setQuery("")}><X size={12} /></button> : null}</div>}
       />
 
       <div className="kb-workspace">
-        {columns.map((column) => (
-          <section className="kb-column" key={column.key}>
-            <header className="kb-column-head">
-              <span className="kb-column-title">{column.icon}{column.title}</span>
-              <div className="kb-column-actions">
-                {column.key !== "bases" && column.activeId ? <button type="button" title="收起这一栏" onClick={column.onCollapse}><CaretRight size={14} /></button> : null}
-                <button type="button" title={`新建${column.title}`} onClick={() => { setCreating(column.key); setCreateValue(""); }}><Plus size={14} /></button>
-              </div>
-            </header>
-            <div className="kb-column-body">
-              {creating === column.key ? (
-                <form className="kb-create" onSubmit={(event) => { event.preventDefault(); const name = createValue.trim(); if (!name) return; setCreating(null); void column.create(name); }}>
-                  <input autoFocus value={createValue} placeholder={`新建${column.title}名称`} onChange={(event) => setCreateValue(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape") setCreating(null); }} />
-                </form>
-              ) : null}
-              {column.items.length ? column.items.map((item) => (
-                <div className={classNames("kb-item", column.activeId === item.id && "is-active")} key={item.id}>
-                  <button type="button" className="kb-item-main" onClick={() => column.onSelect(item.id)} onDoubleClick={() => setRenaming({ collection: column.key === "bases" ? "knowledgeBases" : column.key === "groups" ? "knowledgeGroups" : "knowledgeNotes", id: item.id, value: item.name })}>
-                    {column.key === "notes" && selecting ? (
-                      <input type="checkbox" checked={selected.includes(item.id)} onChange={(event) => setSelected((list) => event.target.checked ? [...list, item.id] : list.filter((id) => id !== item.id))} onClick={(event) => event.stopPropagation()} />
-                    ) : null}
-                    <span className="kb-item-name">{item.name}</span>
-                    {item.sub ? <small>{item.sub}</small> : null}
-                  </button>
-                  <div className="kb-item-actions">
-                    <button type="button" title="重命名" onClick={() => setRenaming({ collection: column.key === "bases" ? "knowledgeBases" : column.key === "groups" ? "knowledgeGroups" : "knowledgeNotes", id: item.id, value: item.name })}><PencilSimple size={12} /></button>
-                    <button type="button" title="删除" onClick={() => askDelete(column.key === "bases" ? "knowledgeBases" : column.key === "groups" ? "knowledgeGroups" : "knowledgeNotes", item.id, item.name)}><Trash size={12} /></button>
-                  </div>
-                </div>
-              )) : <p className="kb-empty">{column.emptyHint}</p>}
+        <section className="kb-tree-panel">
+          <header className="kb-tree-head">
+            <span className="kb-tree-title"><BookOpen size={14} />知识库</span>
+            <div className="kb-tree-actions">
+              {notes.length ? <button type="button" title="多选删除" className={classNames(selecting && "is-on")} onClick={() => { setSelecting(!selecting); setSelected([]); }}><CheckSquare size={14} /></button> : null}
+              <button type="button" title="新建知识库" onClick={() => { setCreating({ kind: "base" }); setCreateValue(""); }}><Plus size={14} /></button>
             </div>
-            {column.key === "notes" && groupNotes.length ? (
-              <footer className="kb-column-foot">
-                {selecting ? (
-                  <>
-                    <button type="button" onClick={() => { setSelecting(false); setSelected([]); }}>退出多选</button>
-                    <button type="button" className="danger" disabled={!selected.length} onClick={() => void removeSelected()}>删除 {selected.length} 篇</button>
-                  </>
-                ) : <button type="button" onClick={() => setSelecting(true)}><CheckSquare size={13} />多选删除</button>}
-              </footer>
+          </header>
+
+          {selecting ? (
+            <div className="kb-select-bar">
+              <span>已选 {selected.length} 篇</span>
+              <button type="button" onClick={() => { setSelecting(false); setSelected([]); }}>取消</button>
+              <button type="button" className="danger" disabled={!selected.length} onClick={() => void removeSelected()}>删除</button>
+            </div>
+          ) : null}
+
+          <div className="kb-tree">
+            {creating?.kind === "base" ? renderCreateInput(creating, 0, "知识库名称，如：木子项目") : null}
+
+            {sortedBases.map((base) => {
+              const baseGroups = groupsOf(base.id);
+              const visibleGroups = keyword
+                ? baseGroups.filter((group) => notesOf(group.id).some(matches))
+                : baseGroups;
+              const expanded = keyword ? visibleGroups.length > 0 : expandedBases.includes(base.id);
+              const total = notes.filter((note) => note.base_id === base.id).length;
+              if (keyword && !visibleGroups.length) return null;
+              return (
+                <div className="kb-node" key={base.id}>
+                  <div className={classNames("kb-row", "kb-row-base", expanded && "is-open")}>
+                    <button type="button" className="kb-caret" onClick={() => toggleBase(base.id)} aria-label={expanded ? "收起" : "展开"}>{expanded ? <CaretDown size={12} /> : <CaretRight size={12} />}</button>
+                    <button type="button" className="kb-row-main" onClick={() => toggleBase(base.id)} onDoubleClick={() => setRenaming({ collection: "knowledgeBases", id: base.id, value: text(base.name) })}>
+                      <span className="kb-row-name">{text(base.name)}</span>
+                      <small>{baseGroups.length} 组 · {total} 篇</small>
+                    </button>
+                    <div className="kb-row-actions">
+                      <button type="button" title="新建分组" onClick={() => { setExpandedBases((list) => list.includes(base.id) ? list : [...list, base.id]); setCreating({ kind: "group", baseId: base.id }); setCreateValue(""); }}><Plus size={12} /></button>
+                      <button type="button" title="重命名" onClick={() => setRenaming({ collection: "knowledgeBases", id: base.id, value: text(base.name) })}><PencilSimple size={12} /></button>
+                      <button type="button" title="删除" onClick={() => askDelete("knowledgeBases", base.id, text(base.name))}><Trash size={12} /></button>
+                    </div>
+                  </div>
+
+                  {expanded ? (
+                    <div className="kb-children">
+                      {creating?.kind === "group" && creating.baseId === base.id ? renderCreateInput(creating, 1, "分组名称，如：Git 指令") : null}
+                      {visibleGroups.length === 0 && !(creating?.kind === "group" && creating.baseId === base.id)
+                        ? <p className="kb-hint" style={{ paddingLeft: 34 }}>还没有分组，点这一行右侧的 ＋</p>
+                        : null}
+                      {visibleGroups.map((group) => {
+                        const groupNotes = notesOf(group.id).filter(matches);
+                        const groupExpanded = keyword ? groupNotes.length > 0 : expandedGroups.includes(group.id);
+                        return (
+                          <div className="kb-node" key={group.id}>
+                            <div className={classNames("kb-row", "kb-row-group", groupExpanded && "is-open")} style={{ paddingLeft: 18 }}>
+                              <button type="button" className="kb-caret" onClick={() => toggleGroup(group.id)} aria-label={groupExpanded ? "收起" : "展开"}>{groupExpanded ? <CaretDown size={12} /> : <CaretRight size={12} />}</button>
+                              <button type="button" className="kb-row-main" onClick={() => toggleGroup(group.id)} onDoubleClick={() => setRenaming({ collection: "knowledgeGroups", id: group.id, value: text(group.name) })}>
+                                <FolderSimple size={12} />
+                                <span className="kb-row-name">{text(group.name)}</span>
+                                <small>{notesOf(group.id).length}</small>
+                              </button>
+                              <div className="kb-row-actions">
+                                <button type="button" title="新建笔记" onClick={() => { setExpandedGroups((list) => list.includes(group.id) ? list : [...list, group.id]); setCreating({ kind: "note", baseId: base.id, groupId: group.id }); setCreateValue(""); }}><Plus size={12} /></button>
+                                <button type="button" title="重命名" onClick={() => setRenaming({ collection: "knowledgeGroups", id: group.id, value: text(group.name) })}><PencilSimple size={12} /></button>
+                                <button type="button" title="删除" onClick={() => askDelete("knowledgeGroups", group.id, text(group.name))}><Trash size={12} /></button>
+                              </div>
+                            </div>
+
+                            {groupExpanded ? (
+                              <div className="kb-children">
+                                {creating?.kind === "note" && creating.groupId === group.id ? renderCreateInput(creating, 2, "笔记名称，如：撤销最近一次提交") : null}
+                                {groupNotes.length === 0 && !(creating?.kind === "note" && creating.groupId === group.id)
+                                  ? <p className="kb-hint" style={{ paddingLeft: 46 }}>还没有笔记，点分组右侧的 ＋</p>
+                                  : null}
+                                {groupNotes.map((note) => (
+                                  <div className={classNames("kb-row", "kb-row-note", note.id === noteId && "is-active")} key={note.id} style={{ paddingLeft: 34 }}>
+                                    {selecting ? <input type="checkbox" checked={selected.includes(note.id)} onChange={(event) => setSelected((list) => event.target.checked ? [...list, note.id] : list.filter((item) => item !== note.id))} /> : <FileText size={11} />}
+                                    <button type="button" className="kb-row-main" onClick={() => setNoteId(note.id)} onDoubleClick={() => setRenaming({ collection: "knowledgeNotes", id: note.id, value: text(note.title) })}>
+                                      <span className="kb-row-name">{text(note.title)}</span>
+                                    </button>
+                                    <div className="kb-row-actions">
+                                      <button type="button" title="重命名" onClick={() => setRenaming({ collection: "knowledgeNotes", id: note.id, value: text(note.title) })}><PencilSimple size={12} /></button>
+                                      <button type="button" title="删除" onClick={() => askDelete("knowledgeNotes", note.id, text(note.title))}><Trash size={12} /></button>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            ) : null}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })}
+
+            {!sortedBases.length && creating?.kind !== "base" ? (
+              <p className="kb-hint">还没有知识库，点右上角 ＋ 建一个，比如「木子工作台项目」</p>
             ) : null}
-          </section>
-        ))}
+            {keyword && !sortedBases.some((base) => groupsOf(base.id).some((group) => notesOf(group.id).some(matches))) ? (
+              <p className="kb-hint">没有找到包含「{query.trim()}」的笔记</p>
+            ) : null}
+          </div>
+        </section>
 
         <section className={classNames("kb-editor", !currentNote && "is-idle")}>
           {currentNote && draft ? (
@@ -240,8 +300,8 @@ export function KnowledgePage() {
                 ? <div className="kb-preview" dangerouslySetInnerHTML={{ __html: renderMarkdown(draft.content) }} />
                 : <textarea className="kb-content" value={draft.content} onChange={(event) => setDraft({ ...draft, content: event.target.value })} placeholder={"写点什么…\n支持 Markdown：# 标题、- 列表、`代码`、**加粗**"} />}
               <footer className="kb-editor-foot">
-                <span>创建于 {formatDate(String(currentNote.created_at ?? ""))}</span>
-                <span>更新于 {formatDate(String(currentNote.updated_at ?? ""))}</span>
+                <span>创建于 {formatDate(text(currentNote.created_at))}</span>
+                <span>更新于 {formatDate(text(currentNote.updated_at))}</span>
                 <span className="kb-saved">自动保存</span>
               </footer>
             </>
@@ -259,20 +319,11 @@ export function KnowledgePage() {
           <div className="kb-rename" onClick={(event) => event.stopPropagation()}>
             <input autoFocus value={renaming.value} onChange={(event) => setRenaming({ ...renaming, value: event.target.value })} onKeyDown={(event) => {
               if (event.key === "Escape") setRenaming(null);
-              if (event.key === "Enter" && renaming.value.trim()) {
-                const { collection, id, value } = renaming;
-                setRenaming(null);
-                void run(() => api.update(collection, id, collection === "knowledgeNotes" ? { title: value.trim() } : { name: value.trim() }));
-              }
+              if (event.key === "Enter") confirmRename();
             }} />
             <div className="kb-rename-actions">
               <button type="button" onClick={() => setRenaming(null)}>取消</button>
-              <button type="button" className="primary" onClick={() => {
-                if (!renaming.value.trim()) return;
-                const { collection, id, value } = renaming;
-                setRenaming(null);
-                void run(() => api.update(collection, id, collection === "knowledgeNotes" ? { title: value.trim() } : { name: value.trim() }));
-              }}>保存</button>
+              <button type="button" className="primary" onClick={confirmRename}>保存</button>
             </div>
           </div>
         </div>
