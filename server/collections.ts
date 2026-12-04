@@ -87,7 +87,30 @@ export const collectionDefinitions = {
     fields: ["project_id", "milestone_id", "title", "item_type", "priority", "status", "description"],
     search: ["title", "description"],
   },
-  devLogs: {
+  knowledgeBases: {
+    table: "knowledge_bases",
+    title: "name",
+    module: "knowledge",
+    required: ["name"],
+    fields: ["name", "description", "sort_order"],
+    search: ["name", "description"],
+  },
+  knowledgeGroups: {
+    table: "knowledge_groups",
+    title: "name",
+    module: "knowledge",
+    required: ["base_id", "name"],
+    fields: ["base_id", "name", "description", "sort_order"],
+    search: ["name", "description"],
+  },
+  knowledgeNotes: {
+    table: "knowledge_notes",
+    title: "title",
+    module: "knowledge",
+    required: ["base_id", "title"],
+    fields: ["base_id", "group_id", "title", "content", "tags", "priority", "sort_order"],
+    search: ["title", "content", "tags"],
+  },  devLogs: {
     table: "dev_logs",
     title: "content",
     module: "development",

@@ -87,7 +87,7 @@ describe("application shell", () => {
     expect(container.querySelector(".app-shell")).toHaveClass("neo-shell");
     expect(document.querySelector(".ambient-environment")).not.toBeInTheDocument();
     expect(container.querySelector(".brand-mark img")).toHaveAttribute("src", "/assets/neo/muzi-app-icon-brand.png");
-    expect(container.querySelectorAll(".neo-nav-emblem")).toHaveLength(12);
+    expect(container.querySelectorAll(".neo-nav-emblem")).toHaveLength(13);
   });
 
   it("shows save failure instead of a false saved state", async () => {

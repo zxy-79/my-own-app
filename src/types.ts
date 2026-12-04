@@ -5,6 +5,9 @@ export type WorkspaceState = {
   quickMemos: Entity[];
   timeEntries: Entity[];
   daySummaries: Entity[];
+  knowledgeBases: Entity[];
+  knowledgeGroups: Entity[];
+  knowledgeNotes: Entity[];
   applications: Entity[];
   studyLogs: Entity[];
   studyPoints: Entity[];

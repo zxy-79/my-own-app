@@ -13,6 +13,7 @@ export const moduleArtworkSources = {
   diet: "/assets/module-icons/diet-v1.webp",
   entertainment: "/assets/module-icons/entertainment-v1.webp",
   settings: "/assets/module-icons/settings-v1.webp",
+  knowledge: "/assets/module-icons/study-v1.webp",
 } as const;
 
 export type ModuleArtworkName = keyof typeof moduleArtworkSources;

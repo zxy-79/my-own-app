@@ -24,7 +24,7 @@ const collectionRoutes: Record<string, string> = {
   consultingInteractions: "/consulting", consultingDeliverables: "/consulting", consultingFollowups: "/consulting",
   consultingTimeEntries: "/consulting", workoutTemplates: "/fitness", workouts: "/fitness", bodyMetrics: "/fitness",
   nutritionTargets: "/diet", foods: "/diet", meals: "/diet", mealItems: "/diet", entertainmentItems: "/entertainment",
-  playSessions: "/entertainment", quickMemos: "/",
+  playSessions: "/entertainment", quickMemos: "/", knowledgeBases: "/knowledge", knowledgeGroups: "/knowledge", knowledgeNotes: "/knowledge",
 };
 
 const routeMeta: Record<string, { label: string; module: ModuleArtworkName; tone: string; index: string }> = {
@@ -32,6 +32,7 @@ const routeMeta: Record<string, { label: string; module: ModuleArtworkName; tone
   "/today": { label: "今日计划", module: "today", tone: "cyan", index: "01" },
   "/dayflow": { label: "今日进程", module: "dayflow", tone: "amber", index: "02" },
   "/study": { label: "学习记录", module: "study", tone: "violet", index: "03" },
+  "/knowledge": { label: "知识库", module: "knowledge", tone: "teal", index: "03b" },
   "/applications": { label: "求职投递", module: "applications", tone: "rose", index: "04" },
   "/media": { label: "自媒体", module: "media", tone: "coral", index: "05" },
   "/development": { label: "开发工作", module: "development", tone: "teal", index: "06" },
