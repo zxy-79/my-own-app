@@ -11,7 +11,7 @@ import { beginWorkoutFromTemplate, isoWeekday } from "../workout";
 const sourceLabels: Record<string, string> = { fitness: "健身", study: "学习", entertainment: "游戏", plan: "计划", manual: "手动" };
 
 const planFields: FieldDefinition[] = [
-  { name: "title", label: "事项名称", required: true, placeholder: "例如：整理咨询记录" },
+  { name: "title", label: "事项名称", type: "textarea", required: true, placeholder: "例如：整理咨询记录（可以写长一点，自动折行）" },
   { name: "plan_date", label: "日期", type: "date", required: true },
   { name: "start_time", label: "开始时间", type: "time" },
   { name: "priority", label: "优先级", type: "select", required: true, options: [{ value: "low", label: "低" }, { value: "medium", label: "普通" }, { value: "high", label: "高" }] },

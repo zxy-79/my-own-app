@@ -28,6 +28,12 @@ import {
   updatePlan,
 } from "./store";
 
+/** 输入框自动长高，最多 5 行左右，超出内部滚动。 */
+function grow(element: HTMLTextAreaElement | null) {
+  if (!element) return;
+  element.style.height = "auto";
+  element.style.height = `${Math.min(element.scrollHeight, 7.5 * 16)}px`;
+}
 type Editing = { id: string; title: string; start: string; end: string };
 
 export function MobileApp() {
@@ -77,6 +83,8 @@ export function MobileApp() {
     if (!draft.title.trim()) return;
     await act(() => addPlan({ title: draft.title, start_time: draft.start || null, priority: draft.priority }, date));
     setDraft({ title: "", start: "", priority: "medium" });
+    const field = document.querySelector<HTMLTextAreaElement>(".m-add textarea");
+    if (field) field.style.height = "auto";
   };
 
   const submitManual = async () => {
@@ -159,7 +167,7 @@ export function MobileApp() {
           {!plans.length ? <p className="m-empty">今天还没有规划，下面加一条。</p> : null}
         </div>
         <div className="m-add">
-          <input value={draft.title} placeholder="加一条规划…" onChange={(event) => setDraft({ ...draft, title: event.target.value })} onKeyDown={(event) => { if (event.key === "Enter") void submitPlan(); }} />
+          <textarea rows={1} value={draft.title} placeholder="加一条规划…（可以写长一点，自动折行）" onChange={(event) => setDraft({ ...draft, title: event.target.value })} onInput={(event) => grow(event.currentTarget)} />
           <input type="time" value={draft.start} onChange={(event) => setDraft({ ...draft, start: event.target.value })} />
           <select value={draft.priority} onChange={(event) => setDraft({ ...draft, priority: event.target.value as MobilePlan["priority"] })}>
             <option value="high">高</option>
@@ -225,7 +233,7 @@ export function MobileApp() {
         <div className="m-sheet" role="dialog" aria-modal="true">
           <div className="m-sheet-body">
             <h3>编辑规划</h3>
-            <label>做什么<input value={editingPlan.title} onChange={(event) => setEditingPlan({ ...editingPlan, title: event.target.value })} /></label>
+            <label>做什么<textarea rows={1} value={editingPlan.title} onChange={(event) => setEditingPlan({ ...editingPlan, title: event.target.value })} onInput={(event) => grow(event.currentTarget)} /></label>
             <div className="m-sheet-row">
               <label>开始时间<input type="time" value={editingPlan.start} onChange={(event) => setEditingPlan({ ...editingPlan, start: event.target.value })} /></label>
               <label>优先级<select value={editingPlan.priority} onChange={(event) => setEditingPlan({ ...editingPlan, priority: event.target.value as MobilePlan["priority"] })}>

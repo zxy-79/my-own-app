@@ -9,7 +9,7 @@ import { ModuleArtwork } from "../components/ModuleArtwork";
 import { useTimer } from "../components/TimerLayer";
 
 const fields: FieldDefinition[] = [
-  { name: "title", label: "事项名称", required: true, placeholder: "例如：完成咨询方案" },
+  { name: "title", label: "事项名称", type: "textarea", required: true, placeholder: "例如：完成咨询方案（可以写长一点，自动折行）" },
   { name: "plan_date", label: "日期", type: "date", required: true },
   { name: "start_time", label: "开始时间", type: "time" },
   { name: "estimated_minutes", label: "预计分钟", type: "number", placeholder: "60" },

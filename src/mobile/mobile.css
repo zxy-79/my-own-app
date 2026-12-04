@@ -47,7 +47,7 @@ button { font-family: inherit; }
 .m-row.is-done { opacity: .62; }
 .m-row.is-done .m-row-copy strong { text-decoration: line-through; }
 .m-row-copy { display: grid; gap: 1px; min-width: 0; flex: 1; text-align: left; }
-.m-row-copy strong { font-size: 13px; font-weight: 560; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.m-row-copy strong { font-size: 13px; font-weight: 560; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; white-space: normal; }
 .m-row-copy small { color: var(--text-faint); font-size: 10.5px; }
 
 .m-check { width: 24px; height: 24px; flex: 0 0 24px; display: grid; place-items: center; border: 1.5px solid var(--border-strong); border-radius: 50%; background: transparent; color: #fff; }
@@ -63,7 +63,7 @@ button { font-family: inherit; }
 
 .m-empty { margin: 0; color: var(--text-faint); font-size: 11.5px; padding: 6px 2px; }
 
-.m-add { display: grid; grid-template-columns: minmax(0, 1fr) 78px 62px 38px; gap: 6px; }
+.m-add { display: grid; grid-template-columns: minmax(0, 1fr) 84px 44px; gap: 6px; }
 .m-add input, .m-add select, .m-sheet input { min-height: 36px; border: 1px solid var(--border); border-radius: 10px; background: var(--sheet); color: var(--text); font-size: 12.5px; padding: 0 8px; }
 .m-add button { min-height: 36px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--accent-soft); color: var(--accent-deep); display: grid; place-items: center; }
 
@@ -119,3 +119,7 @@ button { font-family: inherit; }
     color-scheme: dark;
   }
 }
+/* 规划输入：自动折行、最多长到 5 行 */
+.m-add textarea, .m-sheet textarea { grid-column: 1 / -1; width: 100%; min-height: 36px; max-height: 7.5em; resize: none; overflow-y: auto; border: 1px solid var(--border); border-radius: 10px; background: var(--sheet); color: var(--text); font: 12.5px/1.5 inherit; padding: 8px; }
+.m-add textarea:focus, .m-sheet textarea:focus { outline: none; border-color: var(--accent); }
+
