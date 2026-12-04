@@ -51,7 +51,9 @@ export function KnowledgePage() {
   const groups = data.knowledgeGroups;
   const notes = data.knowledgeNotes;
 
+  const lastNoteId = text(data.settings.knowledgeLastNoteId);
   const [noteId, setNoteId] = useState<string | null>(null);
+  const [restored, setRestored] = useState(false);
   const [expandedBases, setExpandedBases] = useState<string[]>([]);
   const [expandedGroups, setExpandedGroups] = useState<string[]>([]);
   const [query, setQuery] = useState("");
@@ -84,6 +86,19 @@ export function KnowledgePage() {
 
   const toggleBase = (id: string) => setExpandedBases((list) => list.includes(id) ? list.filter((item) => item !== id) : [...list, id]);
   const toggleGroup = (id: string) => setExpandedGroups((list) => list.includes(id) ? list.filter((item) => item !== id) : [...list, id]);
+
+  // 重新打开时回到上次编辑的那篇笔记，并把它的父级展开
+  useEffect(() => {
+    if (restored) return;
+    if (!bases.length && !notes.length) return;
+    setRestored(true);
+    if (!lastNoteId) return;
+    const target = notes.find((note) => note.id === lastNoteId);
+    if (!target) return;
+    setNoteId(target.id);
+    setExpandedBases((list) => list.includes(text(target.base_id)) ? list : [...list, text(target.base_id)]);
+    setExpandedGroups((list) => list.includes(text(target.group_id)) ? list : [...list, text(target.group_id)]);
+  }, [bases.length, notes, restored, lastNoteId]);
 
   useEffect(() => {
     if (!currentNote) { setDraft(null); return; }
@@ -120,6 +135,7 @@ export function KnowledgePage() {
     if (target.kind === "note") {
       const created = await run(() => api.create("knowledgeNotes", { base_id: target.baseId, group_id: target.groupId, title: name, content: "", tags: "", priority: "medium", sort_order: notesOf(target.groupId).length }));
       setNoteId(created.id);
+      void run(() => api.saveSettings({ knowledgeLastNoteId: created.id })).catch(() => undefined);
     }
   };
 
@@ -209,7 +225,7 @@ export function KnowledgePage() {
                   <div className={classNames("kb-row", "kb-row-base", expanded && "is-open")}>
                     <button type="button" className="kb-caret" onClick={() => toggleBase(base.id)} aria-label={expanded ? "收起" : "展开"}>{expanded ? <CaretDown size={12} /> : <CaretRight size={12} />}</button>
                     <button type="button" className="kb-row-main" onClick={() => toggleBase(base.id)} onDoubleClick={() => setRenaming({ collection: "knowledgeBases", id: base.id, value: text(base.name) })}>
-                      <span className="kb-row-name">{text(base.name)}</span>
+                      <span className="kb-row-name" title={text(base.name)}>{text(base.name)}</span>
                       <small>{baseGroups.length} 组 · {total} 篇</small>
                     </button>
                     <div className="kb-row-actions">
@@ -234,7 +250,7 @@ export function KnowledgePage() {
                               <button type="button" className="kb-caret" onClick={() => toggleGroup(group.id)} aria-label={groupExpanded ? "收起" : "展开"}>{groupExpanded ? <CaretDown size={12} /> : <CaretRight size={12} />}</button>
                               <button type="button" className="kb-row-main" onClick={() => toggleGroup(group.id)} onDoubleClick={() => setRenaming({ collection: "knowledgeGroups", id: group.id, value: text(group.name) })}>
                                 <FolderSimple size={12} />
-                                <span className="kb-row-name">{text(group.name)}</span>
+                                <span className="kb-row-name" title={text(group.name)}>{text(group.name)}</span>
                                 <small>{notesOf(group.id).length}</small>
                               </button>
                               <div className="kb-row-actions">
@@ -253,8 +269,8 @@ export function KnowledgePage() {
                                 {groupNotes.map((note) => (
                                   <div className={classNames("kb-row", "kb-row-note", note.id === noteId && "is-active")} key={note.id} style={{ paddingLeft: 34 }}>
                                     {selecting ? <input type="checkbox" checked={selected.includes(note.id)} onChange={(event) => setSelected((list) => event.target.checked ? [...list, note.id] : list.filter((item) => item !== note.id))} /> : <FileText size={11} />}
-                                    <button type="button" className="kb-row-main" onClick={() => setNoteId(note.id)} onDoubleClick={() => setRenaming({ collection: "knowledgeNotes", id: note.id, value: text(note.title) })}>
-                                      <span className="kb-row-name">{text(note.title)}</span>
+                                    <button type="button" className="kb-row-main" onClick={() => { setNoteId(note.id); void run(() => api.saveSettings({ knowledgeLastNoteId: note.id })).catch(() => undefined); }} onDoubleClick={() => setRenaming({ collection: "knowledgeNotes", id: note.id, value: text(note.title) })}>
+                                      <span className="kb-row-name" title={text(note.title)}>{text(note.title)}</span>
                                     </button>
                                     <div className="kb-row-actions">
                                       <button type="button" title="重命名" onClick={() => setRenaming({ collection: "knowledgeNotes", id: note.id, value: text(note.title) })}><PencilSimple size={12} /></button>
