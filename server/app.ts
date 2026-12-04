@@ -408,8 +408,8 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
 
     return { data: { date: body.date, plans, entries } };
   });
-  app.post("/api/day-summaries/:date", async (request) => {
-    const { date } = request.params as { date: string };
+  // 一天的小结：既给「打包」用，也给「查看」用（没打包过就按当前数据现算）
+  const buildDaySummary = (date: string) => {
     const entries = store.list("timeEntries").filter((entry) => entry.entry_date === date);
     const plans = store.list("planItems").filter((item) => item.plan_date === date);
     const workouts = store.list("workouts").filter((item) => item.workout_date === date);
@@ -424,7 +424,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
       plans: plans.map((item) => ({ title: item.title, status: item.status, start_time: item.start_time })),
       workouts: workouts.map((item) => ({ name: item.name, status: item.status })),
     });
-    const input = {
+    return {
       summary_date: date,
       payload,
       segments: entries.length,
@@ -432,9 +432,20 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
       planned: plans.length,
       completed: plans.filter((item) => item.status === "done").length,
     };
+  };
+
+  app.get("/api/day-summaries/:date", async (request) => {
+    const { date } = request.params as { date: string };
+    const existing = store.list("daySummaries").find((item) => item.summary_date === date);
+    return { data: { ...(existing ?? buildDaySummary(date)), stored: Boolean(existing) } };
+  });
+
+  app.post("/api/day-summaries/:date", async (request) => {
+    const { date } = request.params as { date: string };
+    const input = buildDaySummary(date);
     const existing = store.list("daySummaries").find((item) => item.summary_date === date);
     const saved = existing ? store.update("daySummaries", existing.id, input) : store.create("daySummaries", input);
-    return { data: saved };
+    return { data: { ...saved, stored: true } };
   });
 
   app.get("/api/daily-reviews/:date", async (request) => {

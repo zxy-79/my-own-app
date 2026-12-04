@@ -47,6 +47,7 @@ export const api = {
     request<Entity>("/api/timer/start", { method: "POST", body: JSON.stringify(input) }),
   finishTimer: (mode: "pause" | "stop") =>
     request<Entity>("/api/timer/finish", { method: "POST", body: JSON.stringify({ mode }) }),
+  getDaySummary: (date: string) => request<Entity>(`/api/day-summaries/${date}`),
   saveDaySummary: (date: string) => request<Entity>(`/api/day-summaries/${date}`, { method: "POST" }),
   linkStudyPoint: (pointId: string, name: string, date: string) =>
     request<Entity>("/api/collections/planItems", {

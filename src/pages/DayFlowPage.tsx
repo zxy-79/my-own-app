@@ -44,6 +44,7 @@ export function DayFlowPage() {
   const [entryDraft, setEntryDraft] = useState({ title: "", start: "09:00", end: "09:30" });
   const [deleting, setDeleting] = useState<Record<string, any> | null>(null);
   const [packed, setPacked] = useState(false);
+  const [summary, setSummary] = useState<{ open: boolean; loading: boolean; data: any }>({ open: false, loading: false, data: null });
 
   const active = data.timeEntries.find((entry) => !entry.ended_at) ?? null;
   const today = localDate();
@@ -186,6 +187,15 @@ export function DayFlowPage() {
     };
   }).filter((day) => day.segments > 0 || day.planned > 0 || day.packed), [data.timeEntries, data.planItems, data.daySummaries, today]);
 
+  const openSummary = async () => {
+    setSummary({ open: true, loading: true, data: null });
+    try {
+      const data = await api.getDaySummary(selectedDate);
+      setSummary({ open: true, loading: false, data });
+    } catch {
+      setSummary({ open: true, loading: false, data: null });
+    }
+  };
   const addManualEntry = async () => {
     const title = draft.title.trim();
     if (!title) return;
@@ -362,7 +372,7 @@ export function DayFlowPage() {
       <Section
         title="这一天的小结"
         description="把当天的进度和规划存成一份小结，方便以后回看"
-        action={<Button variant="secondary" onClick={async () => { await run(() => api.saveDaySummary(selectedDate)); setPacked(true); }}><Package size={16} />打包成这一天</Button>}
+        action={<div className="dayflow-summary-actions"><Button variant="ghost" onClick={() => void openSummary()}>查看小结</Button><Button variant="secondary" onClick={async () => { await run(() => api.saveDaySummary(selectedDate)); setPacked(true); }}><Package size={16} />打包成这一天</Button></div>}
       >
         {packed ? <p className="quiet-line">已保存这一天的小结。</p> : null}
         {recentDays.length ? <div className="dayflow-recent" role="list">
@@ -424,6 +434,16 @@ export function DayFlowPage() {
           }}
         />
       </Modal>
+      <Modal
+        open={summary.open}
+        title={`${selectedDate} 小结`}
+        description="按开始时间排好的当天时间线；时间有重叠的段会标出来，汇总里另算一份「实际覆盖」。"
+        onClose={() => setSummary({ open: false, loading: false, data: null })}
+      >
+        {summary.loading ? <p className="quiet-line">正在整理…</p> : null}
+        {!summary.loading && !summary.data ? <p className="quiet-line">这一天还没有内容。</p> : null}
+        {summary.data ? <DaySummaryView raw={summary.data} date={selectedDate} onClose={() => setSummary({ open: false, loading: false, data: null })} /> : null}
+      </Modal>
 
       <ConfirmDialog
         open={Boolean(deleting)}
@@ -479,4 +499,122 @@ function rangeMinutes(start: string, end: string): number {
   let e = new Date(`2000-01-01T${end}:00`);
   if (e <= s) e = new Date(e.getTime() + 24 * 60 * 60 * 1000);
   return Math.max(1, Math.round((e.getTime() - s.getTime()) / 60_000));
+}
+
+type SummaryPayload = {
+  date?: string;
+  segments?: Array<{ title: string; source?: string; started_at: string; ended_at?: string | null; minutes?: number | null }>;
+  plans?: Array<{ title: string; status?: string; start_time?: string | null }>;
+};
+
+/** 一天小结的呈现：汇总 + 时间线（重叠标记）+ 计划完成情况 + 复制成文字。 */
+function DaySummaryView({ raw, date, onClose }: { raw: any; date: string; onClose: () => void }) {
+  const payload = useMemo<SummaryPayload>(() => {
+    try {
+      return JSON.parse(String(raw.payload ?? "{}")) as SummaryPayload;
+    } catch {
+      return { date, segments: [], plans: [] };
+    }
+  }, [raw.payload, date]);
+
+  const rows = useMemo(() => {
+    const list = [...(payload.segments ?? [])]
+      .filter((segment) => Boolean(segment.started_at))
+      .sort((a, b) => a.started_at.localeCompare(b.started_at));
+    const result: Array<{ title: string; minutes?: number | null; start: number; end: number; overlap: boolean }> = [];
+    let maxEnd = 0;
+    for (const segment of list) {
+      const start = new Date(segment.started_at).getTime();
+      const end = segment.ended_at ? new Date(segment.ended_at).getTime() : start;
+      result.push({ title: segment.title, minutes: segment.minutes, start, end, overlap: start < maxEnd });
+      maxEnd = Math.max(maxEnd, end);
+    }
+    return result;
+  }, [payload.segments]);
+
+  // 实际覆盖时长：把重叠的时间合并后累加，避免同一段时间被算两遍
+  const covered = useMemo(() => {
+    let total = 0;
+    let cursor = 0;
+    for (const row of rows) {
+      const start = Math.max(row.start, cursor);
+      if (row.end > start) total += row.end - start;
+      cursor = Math.max(cursor, row.end);
+    }
+    return Math.round(total / 60_000);
+  }, [rows]);
+
+  const totalMinutes = Number(raw.minutes ?? rows.reduce((sum, row) => sum + Number(row.minutes || 0), 0));
+  const plans = payload.plans ?? [];
+  const completed = plans.filter((plan) => plan.status === "done").length;
+
+  const asText = () => {
+    const lines = [`${date}  总计 ${formatDuration(totalMinutes)}（实际覆盖 ${formatDuration(covered)}）  计划 ${completed}/${plans.length} 完成`, ""];
+    for (const row of rows) {
+      lines.push(`${clock(new Date(row.start).toISOString())}–${clock(row.end ? new Date(row.end).toISOString() : null)}  ${row.title}  (${row.minutes ?? 0} 分钟)${row.overlap ? "  [与上一段重叠]" : ""}`);
+    }
+    if (plans.length) {
+      lines.push("", "计划：");
+      for (const plan of plans) lines.push(` ${plan.status === "done" ? "✓" : "○"} ${plan.start_time ?? "--:--"} ${plan.title}`);
+    }
+    return lines.join("\n");
+  };
+
+  const copy = async () => {
+    const text = asText();
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const area = document.createElement("textarea");
+      area.value = text;
+      document.body.appendChild(area);
+      area.select();
+      document.execCommand("copy");
+      area.remove();
+    }
+  };
+
+  return (
+    <>
+      <div className="summary-stats">
+        <div><strong>{compactMinutes(totalMinutes)}</strong><small>记录时长（时:分）</small></div>
+        <div><strong>{compactMinutes(covered)}</strong><small>实际覆盖</small></div>
+        <div><strong>{rows.length}</strong><small>段</small></div>
+        <div><strong>{completed}/{plans.length}</strong><small>计划完成</small></div>
+      </div>
+
+      {rows.length ? (
+        <div className="summary-timeline">
+          {rows.map((row, index) => (
+            <div className={classNames("summary-row", row.overlap && "is-overlap")} key={`${row.start}-${index}`}>
+              <span className="summary-time">{clock(new Date(row.start).toISOString())}–{clock(row.end ? new Date(row.end).toISOString() : null)}</span>
+              <span className="summary-copy"><strong>{row.title}</strong><small>{formatDuration(row.minutes ?? 0)}{row.overlap ? " · 与上一段重叠" : ""}</small></span>
+            </div>
+          ))}
+        </div>
+      ) : <p className="quiet-line">这一天没有留下时间记录。</p>}
+
+      {plans.length ? (
+        <div className="summary-plans">
+          <h3>计划</h3>
+          {plans.map((plan, index) => (
+            <div className={classNames("summary-plan", plan.status === "done" && "is-done")} key={`${plan.title}-${index}`}>
+              <span>{plan.status === "done" ? "✓" : "○"}</span>
+              <span className="summary-plan-time">{plan.start_time ?? "--:--"}</span>
+              <span>{plan.title}</span>
+            </div>
+          ))}
+        </div>
+      ) : null}
+
+      <footer className="modal-actions">
+        <Button variant="ghost" onClick={() => void copy()}>复制成文字</Button>
+        <Button onClick={onClose}>关闭</Button>
+      </footer>
+    </>
+  );
+}
+function compactMinutes(minutes: number): string {
+  const value = Math.max(0, Math.round(minutes));
+  return `${Math.floor(value / 60)}:${String(value % 60).padStart(2, "0")}`;
 }
