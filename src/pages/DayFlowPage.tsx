@@ -259,7 +259,8 @@ export function DayFlowPage() {
 
       <div className="dayflow-grid">
         <Section title="今日进度" description="今天实际做了什么，计时结束后自动落在下面">
-          {entries.length ? (
+          <div className="dayflow-scroll">
+            {entries.length ? (
             <div className="dayflow-list">
               {entries.map((entry) => (
                 <article className={classNames("dayflow-entry", entryMenu === entry.id && "is-menu-open")} key={entry.id}>
@@ -298,6 +299,7 @@ export function DayFlowPage() {
           ) : (
             <EmptyState title="这一天还没有进度" description="点右边的开始键计时，或者手动补记一段时间。" action={<Button variant="secondary" onClick={() => setManualOpen(true)}>手动补记</Button>} />
           )}
+          </div>
           <button type="button" className="dayflow-add" onClick={() => setManualOpen(true)}><Plus size={14} />手动补记一段时间</button>
         </Section>
 
@@ -306,6 +308,7 @@ export function DayFlowPage() {
           description="来自各模块的今日安排，点行尾开始计时"
           action={<Button variant="secondary" size="sm" onClick={() => setPlanOpen(true)}><Plus size={14} />添加规划</Button>}
         >
+          <div className="dayflow-scroll">
           {plans.length ? (
             <div className="dayflow-list">
               {plans.map((row) => {
@@ -363,6 +366,7 @@ export function DayFlowPage() {
           ) : (
             <EmptyState title="这一天还没有规划" description="点右上角添加一条，或去今日计划里安排。" action={<Button variant="secondary" onClick={() => setPlanOpen(true)}>添加规划</Button>} />
           )}
+          </div>
           {hiddenCount ? (
             <button type="button" className="dayflow-restore" onClick={() => void restoreHidden()}>已隐藏 {hiddenCount} 条 · 恢复</button>
           ) : null}

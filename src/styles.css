@@ -2459,3 +2459,31 @@ button.application-status { cursor: pointer; }
 .summary-plan { display: flex; align-items: baseline; gap: 8px; font-size: 11.5px; color: var(--text); }
 .summary-plan.is-done { color: var(--text-faint); text-decoration: line-through; }
 .summary-plan-time { flex: 0 0 44px; color: var(--text-faint); font-variant-numeric: tabular-nums; }
+
+/* 今日进程两栏各自内部滚动：页面高度不随条目增多而拉长（仅桌面端，手机保持自然滚动） */
+@media (min-width: 761px) {
+  .dayflow-grid > .section {
+    display: flex;
+    flex-direction: column;
+    max-height: clamp(360px, calc(100vh - 330px), 760px);
+    overflow: hidden;
+  }
+  .dayflow-grid > .section > .section-header { flex: 0 0 auto; }
+  .dayflow-grid .dayflow-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-right: 6px;
+    margin-right: -6px;
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--text-faint) 45%, transparent) transparent;
+  }
+  .dayflow-grid .dayflow-scroll::-webkit-scrollbar { width: 8px; }
+  .dayflow-grid .dayflow-scroll::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--text-faint) 35%, transparent);
+  }
+  .dayflow-grid .dayflow-scroll::-webkit-scrollbar-track { background: transparent; }
+  .dayflow-grid .dayflow-add { flex: 0 0 auto; }
+}
