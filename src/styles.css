@@ -2788,3 +2788,34 @@ button.application-status { cursor: pointer; }
   .consult-layout[data-clients-open="false"] .client-column { display: none; }
   .client-column { position: static; max-height: 34dvh; overflow-y: auto; }
 }
+
+/* 手机端开发日志：一天一页，左右滑动切换 */
+.dev-log-pager { display: grid; gap: 10px; }
+.dev-log-pager-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 2px;
+  border-bottom: 1px solid var(--border);
+}
+.dev-log-pager-head span { flex: 1; text-align: center; font-size: 12.5px; font-weight: 600; }
+.dev-log-pager-head button {
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-sheet);
+  color: var(--text-soft);
+  font-size: 18px;
+  line-height: 1;
+}
+.dev-log-pager-head button:disabled { opacity: .35; }
+.dev-log-pager-body {
+  max-height: 52dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+.dev-log-pager-foot { color: var(--text-faint); font-size: 10.5px; text-align: center; }

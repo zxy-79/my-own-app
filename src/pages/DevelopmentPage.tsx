@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Plus, FolderOpen, GitBranch, Flag, Bug, Wrench, Lightbulb, Check, CalendarPlus, Notebook, PencilSimple, Trash } from "@phosphor-icons/react";
 import { api } from "../api";
@@ -6,6 +6,7 @@ import { useWorkspace } from "../WorkspaceContext";
 import { formatDate, localDate, classNames } from "../utils";
 import { Badge, Button, EmptyState, EntityForm, Modal, PageHeader, Section, type FieldDefinition } from "../components/ui";
 import { ModuleArtwork } from "../components/ModuleArtwork";
+import { useIsMobile } from "../useIsMobile";
 
 const projectFields: FieldDefinition[] = [
   { name: "name", label: "项目名称", required: true },
@@ -41,8 +42,32 @@ export function DevelopmentPage() {
     return [...seen.values()].sort((a, b) => String(b.log_date).localeCompare(String(a.log_date)));
   }, [data.devLogs, projectId]);
   const today = localDate();
+  const isMobile = useIsMobile();
+  const [logDate, setLogDate] = useState(today);
   const todayLog = logs.find((item) => item.log_date === today);
   const historyLogs = logs.filter((item) => item.log_date !== today);
+  // 手机端翻页：日期从新到旧（今天永远在最前）
+  const logDates = useMemo(() => {
+    const dates = new Set<string>([today, ...logs.map((item) => String(item.log_date))]);
+    return [...dates].sort((a, b) => b.localeCompare(a));
+  }, [logs, today]);
+  const logIndex = Math.max(0, logDates.indexOf(logDate));
+  const logAt = (offset: number) => setLogDate(logDates[Math.min(logDates.length - 1, Math.max(0, logIndex + offset))] ?? today);
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const onTouchStart = (event: React.TouchEvent) => {
+    const touch = event.touches[0];
+    touchStart.current = { x: touch.clientX, y: touch.clientY };
+  };
+  const onTouchEnd = (event: React.TouchEvent) => {
+    const start = touchStart.current;
+    touchStart.current = null;
+    if (!start) return;
+    const touch = event.changedTouches[0];
+    const dx = touch.clientX - start.x;
+    const dy = touch.clientY - start.y;
+    if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy)) return;
+    logAt(dx < 0 ? 1 : -1); // 左滑看更早，右滑看更近
+  };
   const [logDialog, setLogDialog] = useState<{ date: string; log?: Record<string, any> } | null>(null);
   const [logDraft, setLogDraft] = useState("");
 
@@ -90,6 +115,30 @@ export function DevelopmentPage() {
               description="每个项目按天连续记录，同一天再次进来就接着往下写"
               action={<Button variant="secondary" size="sm" onClick={() => openLog(today)}><Notebook size={15} />写日志</Button>}
             >
+              {isMobile ? (
+                <div className="dev-log-pager" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+                  <div className="dev-log-pager-head">
+                    <button type="button" onClick={() => logAt(-1)} disabled={logIndex === 0} aria-label="更新的日志">‹</button>
+                    <span>{logDate === today ? `今天 · ${dayLabel(today)}` : dayLabel(logDate)}</span>
+                    <button type="button" onClick={() => logAt(1)} disabled={logIndex >= logDates.length - 1} aria-label="更早的日志">›</button>
+                  </div>
+                  <div className="dev-log-pager-body">
+                    {(() => {
+                      const current = logs.find((item) => item.log_date === logDate);
+                      if (!current) {
+                        return <p className="quiet-line">{logDate === today ? "今天还没有日志，点右上角「写日志」。" : "这一天没有日志。"}</p>;
+                      }
+                      return (
+                        <>
+                          <p className="dev-log-body">{current.content}</p>
+                          <button type="button" className="text-button" onClick={() => openLog(logDate, current)}><PencilSimple size={13} />编辑这天的日志</button>
+                        </>
+                      );
+                    })()}
+                  </div>
+                  <div className="dev-log-pager-foot">第 {logIndex + 1} / {logDates.length} 天 · 左右滑动切换</div>
+                </div>
+              ) : (
               <div className="dev-log-scroll">
               {todayLog ? (
                 <article className="dev-log-day">
@@ -115,6 +164,7 @@ export function DevelopmentPage() {
                 </div>
               ) : null}
               </div>
+              )}
             </Section>
             <Section title="工作项" description="功能、需求、Bug 与技术问题" action={<div className="work-section-actions"><div className="compact-filter"><button className={filter === "open" ? "active" : ""} onClick={() => setFilter("open")}>未完成</button><button className={filter === "bug" ? "active" : ""} onClick={() => setFilter("bug")}>Bug</button><button className={filter === "all" ? "active" : ""} onClick={() => setFilter("all")}>全部</button></div><Button size="sm" onClick={() => setDialog({ type: "work" })}><Plus size={15} />添加工作项</Button></div>}>
               {workItems.length ? <div className="work-list">{workItems.map((item) => <WorkItem key={item.id} item={item} milestone={milestones.find((value) => value.id === item.milestone_id)} onEdit={() => setDialog({ type: "work", item })} onDone={() => run(() => api.update("devWorkItems", item.id, { status: "done" }))} onPlan={() => run(() => api.create("planItems", { title: item.title, plan_date: localDate(), source_module: "development", source_entity_type: "dev_work_item", source_entity_id: item.id, priority: item.priority }))} onDelete={() => run(() => api.remove("devWorkItems", item.id))} />)}</div> : <EmptyState title="当前筛选没有工作项" description="添加一个功能、需求、Bug 或技术问题。" action={<Button variant="secondary" size="sm" onClick={() => setDialog({ type: "work" })}>添加第一个工作项</Button>} />}
