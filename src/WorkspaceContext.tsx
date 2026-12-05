@@ -30,8 +30,21 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
   const saveHandlers = useRef(new Set<SaveHandler>());
-  const query = useQuery({ queryKey: ["workspace"], queryFn: api.state, staleTime: 15_000 });
+  const query = useQuery({ queryKey: ["workspace"], queryFn: api.state, staleTime: 5_000 });
 
+  // 页面从后台切回前台时刷新一次：手机和电脑同时用时，避免看到对方已经改过的旧状态
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState !== "visible") return;
+      void queryClient.invalidateQueries({ queryKey: ["workspace"] });
+    };
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [queryClient]);
   useEffect(() => {
     if (saveStatus !== "saved") return;
     const timer = window.setTimeout(() => setSaveStatus("idle"), 1800);

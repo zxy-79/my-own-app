@@ -10,7 +10,8 @@ import "./neo.css";
 
 const queryClient = new QueryClient({
   defaultOptions: {
-    queries: { retry: 1, refetchOnWindowFocus: false },
+    // 两台设备共用一个后端：切回窗口、断网恢复时自动拉最新数据，避免看到旧的计时状态
+    queries: { retry: 1, refetchOnWindowFocus: true, refetchOnReconnect: true, staleTime: 5_000 },
     mutations: { retry: 0 },
   },
 });
