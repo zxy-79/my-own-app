@@ -510,6 +510,13 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   app.put("/api/settings", async (request) => ({ data: store.setSettings(bodySchema.parse(request.body ?? {})) }));
   app.get("/api/trash", async () => ({ data: store.trash() }));
 
+  // 一键清空回收站：把里面所有记录永久删除
+  app.post("/api/trash/empty", async () => {
+    const items = store.trash();
+    for (const item of items) store.permanentDelete(String(item.collection) as CollectionName, String(item.entity_id));
+    return { data: { removed: items.length } };
+  });
+
   app.get("/api/system/status", async () => ({ data: systemStatus(paths, backups) }));
   app.get("/api/system/data-file", async () => ({ data: fileInfo(paths.dataFile) }));
   const saveDataFile = () => {

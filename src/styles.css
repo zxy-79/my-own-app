@@ -2819,3 +2819,14 @@ button.application-status { cursor: pointer; }
   align-content: start;
 }
 .dev-log-pager-foot { color: var(--text-faint); font-size: 10.5px; text-align: center; }
+
+/* 游戏娱乐：游玩记录按日期查看 */
+.session-date {
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-chip);
+  background: var(--surface-sheet);
+  color: var(--text);
+  font-size: 12px;
+}

@@ -91,6 +91,37 @@ export function AppLayout() {
   // 手机上点完导航就自动收起抽屉。
   useEffect(() => { setMobileNavOpen(false); }, [location.pathname]);
 
+  // 手机上从屏幕左边缘往右划，拉出侧栏（浏览器里该手势会被“返回”占用，主屏幕打开时最好用）
+  useEffect(() => {
+    let startX = 0;
+    let startY = 0;
+    let armed = false;
+    const onStart = (event: TouchEvent) => {
+      if (!window.matchMedia("(max-width: 760px)").matches) return;
+      const touch = event.touches[0];
+      armed = touch.clientX <= 24;
+      startX = touch.clientX;
+      startY = touch.clientY;
+    };
+    const onMove = (event: TouchEvent) => {
+      if (!armed) return;
+      const touch = event.touches[0];
+      if (touch.clientX - startX > 60 && Math.abs(touch.clientY - startY) < 50) {
+        armed = false;
+        setMobileNavOpen(true);
+      }
+    };
+    const onEnd = () => { armed = false; };
+    window.addEventListener("touchstart", onStart, { passive: true });
+    window.addEventListener("touchmove", onMove, { passive: true });
+    window.addEventListener("touchend", onEnd, { passive: true });
+    return () => {
+      window.removeEventListener("touchstart", onStart);
+      window.removeEventListener("touchmove", onMove);
+      window.removeEventListener("touchend", onEnd);
+    };
+  }, []);
+
   // 环境层视差：滚动时让背景以极低速率位移，玻璃背后才有东西可折射。
   // 只写一个 CSS 变量并由合成层处理，不触发 React 重渲染。
   useEffect(() => {

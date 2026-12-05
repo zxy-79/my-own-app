@@ -21,6 +21,7 @@ export function SettingsPage() {
   const [busy, setBusy] = useState("");
   const [restoreId, setRestoreId] = useState<string | null>(null);
   const [permanent, setPermanent] = useState<{ collection: CollectionName; id: string; title: string } | null>(null);
+  const [emptyTrashOpen, setEmptyTrashOpen] = useState(false);
   const [dashboardModules, setDashboardModules] = useState<string[] | null>(null);
   const [pinOpen, setPinOpen] = useState(false);
   const [pinDraft, setPinDraft] = useState("");
@@ -82,7 +83,7 @@ export function SettingsPage() {
           <fieldset className="dashboard-options"><legend><strong>首页模块摘要</strong><small>选择首页底部需要显示的模块</small></legend><div>{dashboardOptions.map((option) => <label key={option.value}><input type="checkbox" checked={visibleModules.includes(option.value)} onChange={(event) => toggleDashboardModule(option.value, event.target.checked)} />{option.label}</label>)}</div></fieldset>
         </div>
       </Section>
-      <Section title="回收站" description="删除记录先进入这里，永久删除需要再次确认">
+      <Section title="回收站" description="删除记录先进入这里，永久删除需要再次确认" action={data.trash.length ? <Button variant="secondary" size="sm" onClick={() => setEmptyTrashOpen(true)}><Trash size={15} />清空回收站</Button> : undefined}>
         {data.trash.length ? <div className="trash-list">{data.trash.map((item) => <article key={item.id}><Trash size={18} /><div><strong>{item.display_title}</strong><small>{collectionLabels[item.collection] || item.collection} · 删除于 {formatDateTime(item.deleted_at)}</small></div><Button variant="ghost" size="sm" onClick={() => void run(() => api.restore(item.collection as CollectionName, item.entity_id))}><ArrowCounterClockwise size={15} />恢复</Button><Button variant="ghost" size="sm" className="danger-text" onClick={() => setPermanent({ collection: item.collection as CollectionName, id: item.entity_id, title: item.display_title })}>永久删除</Button></article>)}</div> : <p className="quiet-line">回收站是空的。</p>}
       </Section>
       <Modal open={pinOpen} title={authStatus.data?.pinSet ? "修改访问口令" : "设置访问口令"} description="4~8 位数字，手机和电脑登录都用它。" onClose={() => setPinOpen(false)}>
@@ -98,6 +99,16 @@ export function SettingsPage() {
       </Modal>
 
       <ConfirmDialog open={Boolean(restoreId)} title="恢复这份备份？" description={selectedBackup ? `${selectedBackup.label || selectedBackup.filename} · ${formatDateTime(selectedBackup.createdAt)} · ${formatBytes(selectedBackup.size)}。恢复前会先为当前数据创建安全备份。` : "恢复前会先为当前数据创建安全备份。"} confirmLabel="创建安全备份并恢复" onClose={() => setRestoreId(null)} onConfirm={async () => { if (!restoreId) return; setBusy("restore"); try { await api.restoreBackup(restoreId); window.location.reload(); } finally { setBusy(""); } }} />
+      <ConfirmDialog
+        open={emptyTrashOpen}
+        title="清空回收站？"
+        description={`回收站里的 ${data.trash.length} 条记录会被永久删除，无法恢复。`}
+        confirmLabel="全部删除"
+        danger
+        onConfirm={async () => { setEmptyTrashOpen(false); await run(() => api.emptyTrash()); }}
+        onClose={() => setEmptyTrashOpen(false)}
+      />
+
       <ConfirmDialog open={Boolean(permanent)} title="永久删除这条记录？" description={`“${permanent?.title ?? "记录"}”将无法从回收站恢复。`} confirmLabel="永久删除" danger onClose={() => setPermanent(null)} onConfirm={async () => { if (permanent) await run(() => api.permanentDelete(permanent.collection, permanent.id)); }} />
     </div>
   );

@@ -8,7 +8,7 @@ import { Badge, Button, EmptyState, EntityForm, Modal, PageHeader, Section, type
 import { ModuleArtwork } from "../components/ModuleArtwork";
 import { useTimer } from "../components/TimerLayer";
 
-const statusLabels: Record<string, string> = { wishlist: "想玩", playing: "正在进行", paused: "暂停中", completed: "已完成" };
+const statusLabels: Record<string, string> = { wishlist: "游玩", playing: "正在进行", paused: "暂停中", completed: "已完成" };
 
 export function EntertainmentPage() {
   const { data, run } = useWorkspace();
@@ -20,7 +20,18 @@ export function EntertainmentPage() {
   const close = () => { setDialog(null); setParams({}); };
 
   const activeEntry = data.timeEntries.find((entry) => !entry.ended_at) ?? null;
-  const items = data.entertainmentItems.filter((item) => filter === "all" || item.status === filter);
+  const today = localDate();
+  const [sessionDate, setSessionDate] = useState(today);
+  // 「游玩」常驻；正在进行/暂停/已完成只保留今天有动静的（跨天还没结束的也保留）
+  const hasTodayActivity = (id: string) => data.timeEntries.some((entry) => entry.ref_id === id && entry.entry_date === today);
+  const items = data.entertainmentItems.filter((item) => {
+    if (filter === "all") return true;
+    if (item.status !== filter) return false;
+    if (filter === "wishlist") return true;
+    if (filter === "completed") return String(item.completed_date ?? "") === today;
+    const running = activeEntry?.ref_id === item.id;
+    return running || hasTodayActivity(item.id);
+  });
 
   // 游玩时长来自今日进程里的计时记录，旧的 playSessions 记录一并展示。
   const minutesByItem = useMemo(() => {
@@ -35,12 +46,15 @@ export function EntertainmentPage() {
   const recentSessions = useMemo(() => {
     const fromTimer = data.timeEntries
       .filter((entry) => entry.source === "entertainment" && entry.ended_at)
-      .map((entry) => ({ id: `timer-${entry.id}`, gameId: entry.ref_id, startedAt: entry.started_at, minutes: entry.minutes, note: entry.title }));
+      .map((entry) => ({ id: `timer-${entry.id}`, gameId: entry.ref_id, startedAt: entry.started_at, date: String(entry.entry_date), minutes: entry.minutes, note: entry.title }));
     const fromLegacy = data.playSessions
       .filter((session) => session.ended_at)
-      .map((session) => ({ id: `legacy-${session.id}`, gameId: session.entertainment_id, startedAt: session.started_at, minutes: session.duration_minutes, note: session.progress_note }));
-    return [...fromTimer, ...fromLegacy].sort((a, b) => String(b.startedAt).localeCompare(String(a.startedAt))).slice(0, 12);
-  }, [data.timeEntries, data.playSessions]);
+      .map((session) => ({ id: `legacy-${session.id}`, gameId: session.entertainment_id, startedAt: session.started_at, date: String(session.started_at ?? "").slice(0, 10), minutes: session.duration_minutes, note: session.progress_note }));
+    return [...fromTimer, ...fromLegacy]
+      .filter((session) => session.date === sessionDate)
+      .sort((a, b) => String(b.startedAt).localeCompare(String(a.startedAt)))
+      .slice(0, 30);
+  }, [data.timeEntries, data.playSessions, sessionDate]);
 
   const startGame = (item: Record<string, any>) => start({ title: item.name, source: "entertainment", ref_type: "entertainment_item", ref_id: item.id });
   const pauseGame = () => run(() => api.finishTimer("pause")).catch(() => undefined);
@@ -108,8 +122,8 @@ export function EntertainmentPage() {
         );
       })}</div> : <EmptyState title="这个分类还没有内容" description={filter === "wishlist" ? "想玩的先放这里，开始了再点开始游玩。" : "添加想玩的游戏或其他娱乐活动。"} action={<Button variant="secondary" onClick={() => setDialog({ type: "item" })}>添加内容</Button>} />}
 
-      <Section title="最近游玩记录" description="只记录进度和时间，不评价是否高效">
-        {recentSessions.length ? <div className="session-list">{recentSessions.map((session) => { const item = data.entertainmentItems.find((value) => value.id === session.gameId); return <article key={session.id}><div><strong>{item?.name || "已删除项目"}</strong><small>{formatDate(session.startedAt)}</small></div><span>{formatDuration(session.minutes)}</span><p>{session.note && session.note !== item?.name ? session.note : "没有补充进度"}</p></article>; })}</div> : <p className="quiet-line">还没有完成的游玩记录。</p>}
+      <Section title="游玩记录" description="选一天看看那天玩了什么、玩了多久" action={<input className="session-date" type="date" max={today} value={sessionDate} onChange={(event) => { if (event.target.value) setSessionDate(event.target.value); }} />}>
+        {recentSessions.length ? <div className="session-list">{recentSessions.map((session) => { const item = data.entertainmentItems.find((value) => value.id === session.gameId); return <article key={session.id}><div><strong>{item?.name || "已删除项目"}</strong><small>{formatDate(session.startedAt)}</small></div><span>{formatDuration(session.minutes)}</span><p>{session.note && session.note !== item?.name ? session.note : "没有补充进度"}</p></article>; })}</div> : <p className="quiet-line">{sessionDate === today ? "今天还没有游玩记录。" : "这一天没有游玩记录。"}</p>}
       </Section>
 
       <EntertainmentDialog dialog={dialog} close={close} run={run} />
@@ -130,5 +144,5 @@ function EntertainmentDialog({ dialog, close, run }: any) {
     { name: "rating", label: "个人评分（0-10）", type: "number", step: "0.5" },
     { name: "completed_date", label: "完成日期", type: "date" },
   ];
-  return <Modal open title={dialog.item?.id ? "编辑游戏或活动" : "添加游戏或活动"} description="新建默认是「想玩」，点了开始游玩才会进正在进行。" onClose={close}><EntityForm fields={fields} initial={{ activity_type: "game", status: "wishlist", ...dialog.item }} onCancel={close} onSubmit={async (values) => { if (dialog.item?.id) await run(() => api.update("entertainmentItems", dialog.item.id, values)); else await run(() => api.create("entertainmentItems", values)); close(); }} /></Modal>;
+  return <Modal open title={dialog.item?.id ? "编辑游戏或活动" : "添加游戏或活动"} description="新建默认放进「游玩」，点了开始游玩才会进正在进行。" onClose={close}><EntityForm fields={fields} initial={{ activity_type: "game", status: "wishlist", ...dialog.item }} onCancel={close} onSubmit={async (values) => { if (dialog.item?.id) await run(() => api.update("entertainmentItems", dialog.item.id, values)); else await run(() => api.create("entertainmentItems", values)); close(); }} /></Modal>;
 }
