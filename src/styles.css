@@ -2761,3 +2761,30 @@ button.application-status { cursor: pointer; }
   transition: background var(--motion-control) ease, color var(--motion-control) ease;
 }
 .attention-schedule:hover { background: var(--accent); color: #fff; }
+
+/* 手机端：知识库 / 咨询 的“上栏可展开可收起” */
+.kb-collapsed-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-chip);
+  background: var(--surface-sheet);
+  color: var(--text);
+  font-size: 13px;
+}
+.kb-collapsed-bar span { flex: 1; text-align: left; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kb-collapsed-bar small { color: var(--text-faint); font-size: 10.5px; }
+
+@media (max-width: 760px) {
+  .kb-workspace { grid-template-columns: minmax(0, 1fr) !important; }
+  .kb-workspace[data-tree-open="false"] .kb-tree-panel { display: none; }
+  .kb-tree-panel { max-height: 34dvh; }
+
+  .consult-layout { grid-template-columns: minmax(0, 1fr) !important; }
+  .consult-layout[data-clients-open="false"] .client-column { display: none; }
+  .client-column { position: static; max-height: 34dvh; overflow-y: auto; }
+}

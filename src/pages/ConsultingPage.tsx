@@ -1,15 +1,18 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Plus, Users, ChatCenteredText, Package, PhoneCall, Timer, CalendarPlus, Check, CurrencyCircleDollar, Trash } from "@phosphor-icons/react";
+import { CaretDown, Plus, Users, ChatCenteredText, Package, PhoneCall, Timer, CalendarPlus, Check, CurrencyCircleDollar, Trash } from "@phosphor-icons/react";
 import { api } from "../api";
 import { useWorkspace } from "../WorkspaceContext";
 import { formatDate, formatDateTime, formatDuration, localDate } from "../utils";
 import { Button, ConfirmDialog, EmptyState, EntityForm, Modal, PageHeader, Section, type FieldDefinition } from "../components/ui";
 import { ModuleArtwork } from "../components/ModuleArtwork";
+import { useIsMobile } from "../useIsMobile";
 
 export function ConsultingPage() {
   const { data, run } = useWorkspace();
   const [params, setParams] = useSearchParams();
+  const isMobile = useIsMobile();
+  const [clientOpen, setClientOpen] = useState(true);
   const [clientId, setClientId] = useState<string | null>(data.clients[0]?.id ?? null);
   const [projectId, setProjectId] = useState<string | null>(null);
   const [dialog, setDialog] = useState<{ type: string; item?: Record<string, any> } | null>(null);
@@ -30,8 +33,9 @@ export function ConsultingPage() {
   return (
     <div>
       <PageHeader icon={<ModuleArtwork module="consulting" />} eyebrow="客户与交付" title="咨询工作" description="围绕客户、项目、沟通、交付和跟进组织咨询过程。" actions={<><Button variant="secondary" onClick={() => setDialog({ type: "client" })}><Users size={17} />添加客户</Button>{clientId ? <Button onClick={() => setDialog({ type: "project" })}><Plus size={17} />新建咨询项目</Button> : null}{client ? <Button variant="ghost" className="danger-text" onClick={() => setDeleteClientOpen(true)}><Trash size={16} />删除客户</Button> : null}</>} />
-      {data.clients.length === 0 ? <EmptyState title="还没有客户记录" description="添加客户后，再创建咨询项目和跟进。" action={<Button onClick={() => setDialog({ type: "client" })}>添加第一个客户</Button>} /> : <div className="consult-layout">
-        <aside className="client-column"><span className="rail-label">客户</span>{data.clients.map((client) => <button className={client.id === clientId ? "active" : ""} key={client.id} onClick={() => { setClientId(client.id); setProjectId(null); }}><div className="client-avatar">{client.name.slice(0, 1)}</div><div><strong>{client.name}</strong><small>{data.consultingProjects.filter((item) => item.client_id === client.id && item.status === "active").length} 个进行中项目</small></div></button>)}</aside>
+      {data.clients.length && isMobile && !clientOpen ? (<button type="button" className="kb-collapsed-bar" onClick={() => setClientOpen(true)}><Users size={14} /><span>{client?.name ?? "客户"}</span><small>点这里切换客户</small><CaretDown size={14} /></button>) : null}
+      {data.clients.length === 0 ? <EmptyState title="还没有客户记录" description="添加客户后，再创建咨询项目和跟进。" action={<Button onClick={() => setDialog({ type: "client" })}>添加第一个客户</Button>} /> : <div className="consult-layout" data-clients-open={clientOpen ? "true" : "false"}>
+        <aside className="client-column"><span className="rail-label">客户</span>{data.clients.map((client) => <button className={client.id === clientId ? "active" : ""} key={client.id} onClick={() => { setClientId(client.id); setProjectId(null); if (isMobile) setClientOpen(false); }}><div className="client-avatar">{client.name.slice(0, 1)}</div><div><strong>{client.name}</strong><small>{data.consultingProjects.filter((item) => item.client_id === client.id && item.status === "active").length} 个进行中项目</small></div></button>)}</aside>
         <div className="consult-main">
           <div className="project-tabs">{projects.map((item) => <button key={item.id} className={item.id === projectId ? "active" : ""} onClick={() => setProjectId(item.id)}>{item.name}</button>)}{projects.length === 0 ? <span>该客户还没有项目</span> : null}</div>
           {project ? <>

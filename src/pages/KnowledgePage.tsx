@@ -4,6 +4,7 @@ import { api } from "../api";
 import { useWorkspace } from "../WorkspaceContext";
 import { classNames, formatDate } from "../utils";
 import { ConfirmDialog, PageHeader } from "../components/ui";
+import { useIsMobile } from "../useIsMobile";
 import type { CollectionName, Entity } from "../types";
 
 const PRIORITIES = [
@@ -52,6 +53,8 @@ export function KnowledgePage() {
   const notes = data.knowledgeNotes;
 
   const lastNoteId = text(data.settings.knowledgeLastNoteId);
+  const isMobile = useIsMobile();
+  const [treeOpen, setTreeOpen] = useState(true);
   const [noteId, setNoteId] = useState<string | null>(null);
   const [restored, setRestored] = useState(false);
   const [expandedBases, setExpandedBases] = useState<string[]>([]);
@@ -67,6 +70,9 @@ export function KnowledgePage() {
   const [draft, setDraft] = useState<{ title: string; content: string; tags: string; priority: string } | null>(null);
 
   const currentNote = notes.find((note) => note.id === noteId) ?? null;
+  const currentGroupName = currentNote
+    ? String(groups.find((group) => group.id === currentNote.group_id)?.name ?? "")
+    : String(groups.find((group) => expandedGroups.includes(group.id))?.name ?? "");
   const keyword = query.trim().toLowerCase();
 
   const sortedBases = useMemo(
@@ -191,7 +197,15 @@ export function KnowledgePage() {
         actions={<div className="kb-search"><MagnifyingGlass size={14} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜笔记标题、正文、标签" />{query ? <button type="button" aria-label="清空搜索" onClick={() => setQuery("")}><X size={12} /></button> : null}</div>}
       />
 
-      <div className="kb-workspace">
+      {isMobile && !treeOpen ? (
+        <button type="button" className="kb-collapsed-bar" onClick={() => setTreeOpen(true)}>
+          <FolderSimple size={14} />
+          <span>{currentGroupName || "知识库"}</span>
+          <small>点这里切换</small>
+          <CaretDown size={14} />
+        </button>
+      ) : null}
+      <div className="kb-workspace" data-tree-open={treeOpen ? "true" : "false"}>
         <section className="kb-tree-panel">
           <header className="kb-tree-head">
             <span className="kb-tree-title"><BookOpen size={14} />知识库</span>
@@ -269,7 +283,7 @@ export function KnowledgePage() {
                                 {groupNotes.map((note) => (
                                   <div className={classNames("kb-row", "kb-row-note", note.id === noteId && "is-active")} key={note.id} style={{ paddingLeft: 34 }}>
                                     {selecting ? <input type="checkbox" checked={selected.includes(note.id)} onChange={(event) => setSelected((list) => event.target.checked ? [...list, note.id] : list.filter((item) => item !== note.id))} /> : <FileText size={11} />}
-                                    <button type="button" className="kb-row-main" onClick={() => { setNoteId(note.id); void run(() => api.saveSettings({ knowledgeLastNoteId: note.id })).catch(() => undefined); }} onDoubleClick={() => setRenaming({ collection: "knowledgeNotes", id: note.id, value: text(note.title) })}>
+                                    <button type="button" className="kb-row-main" onClick={() => { setNoteId(note.id); if (isMobile) setTreeOpen(false); void run(() => api.saveSettings({ knowledgeLastNoteId: note.id })).catch(() => undefined); }} onDoubleClick={() => setRenaming({ collection: "knowledgeNotes", id: note.id, value: text(note.title) })}>
                                       <span className="kb-row-name" title={text(note.title)}>{text(note.title)}</span>
                                     </button>
                                     <div className="kb-row-actions">
