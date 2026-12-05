@@ -2693,3 +2693,32 @@ button.application-status { cursor: pointer; }
 .nav-drag-handle:focus-visible { opacity: 1; }
 .nav-drag-handle:active { cursor: grabbing; }
 @media (hover: none) { .nav-drag-handle { opacity: .55; } }
+
+/* 手机端弹窗：不贴边、不超出屏幕，保存按钮始终可见（不再被底部计时条压住） */
+@media (max-width: 760px) {
+  .modal-backdrop {
+    padding: 10px 10px calc(10px + env(safe-area-inset-bottom));
+    align-items: center;
+  }
+  .modal,
+  .modal-wide {
+    width: 100%;
+    max-height: calc(100dvh - 20px - env(safe-area-inset-bottom));
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    border-radius: var(--radius-panel);
+  }
+  .modal-header { padding: 16px 16px 12px; }
+  .modal-header h2 { font-size: 15px; }
+  .modal-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 3;
+    margin-top: 8px;
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+    background: var(--surface-raised);
+    border-top: 1px solid var(--border);
+  }
+  .form-grid { grid-template-columns: minmax(0, 1fr); }
+  .form-field-wide { grid-column: auto; }
+}
