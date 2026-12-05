@@ -2654,3 +2654,22 @@ button.application-status { cursor: pointer; }
   50% { transform: translateX(10%) scaleX(.6); }
   100% { transform: translateX(60%) scaleX(.3); }
 }
+
+/* 抽屉遮罩：始终渲染，用透明度过渡，关闭时不再"啪"地消失 */
+.sidebar-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-modal) - 11);
+  background: rgba(10, 20, 26, .45);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 220ms ease;
+}
+.sidebar-backdrop.is-visible { opacity: 1; pointer-events: auto; }
+
+/* 页面切换淡入，和抽屉退回同步，避免"闪一下" */
+.page-fade { animation: page-fade-in 180ms ease both; }
+@keyframes page-fade-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}

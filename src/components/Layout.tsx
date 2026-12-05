@@ -151,7 +151,7 @@ export function AppLayout() {
     >
       {appearance === "liquid" ? <AmbientEnvironment scene={ambientScene} /> : appearance === "notebook" ? <NotebookEnvironment /> : null}
       <a className="skip-link" href="#main-content">跳到主要内容</a>
-      {mobileNavOpen ? <div className="sidebar-backdrop" role="presentation" onClick={() => setMobileNavOpen(false)} /> : null}
+      <div className={classNames("sidebar-backdrop", mobileNavOpen && "is-visible")} role="presentation" onClick={() => setMobileNavOpen(false)} />
       <aside className={classNames("sidebar", "glass-regular", mobileNavOpen && "is-open")}>
         <div className="brand"><div className="brand-mark" aria-hidden="true"><img src={appearance === "neo" ? "/assets/neo/muzi-app-icon-brand.png" : "/assets/brand/muzi-mark.svg"} alt="" draggable={false} /></div><div className="brand-copy">{nameDraft === null ? <strong className="brand-name" title="双击修改名称" onDoubleClick={() => setNameDraft(appName)}>{appName}</strong> : <input className="brand-name-input" aria-label="应用名称" autoFocus value={nameDraft} onFocus={(event) => event.currentTarget.select()} onChange={(event) => setNameDraft(event.target.value)} onBlur={() => void saveAppName()} onKeyDown={(event) => { if (event.key === "Enter") void saveAppName(); if (event.key === "Escape") setNameDraft(null); }} />}<span>本地个人空间</span></div>{appearance === "neo" ? <span className="brand-edition">NEO / PERSONAL CONTROL DESK</span> : null}</div>
         <Button className="quick-create" onClick={() => setQuickOpen(true)}><Plus size={18} />快速新增</Button>
@@ -176,7 +176,7 @@ export function AppLayout() {
             <SaveIndicator status={saveStatus} />
           </div>
         </header>
-        <main className="page-container" id="main-content" tabIndex={-1}><Outlet /></main>
+        <main className="page-container" id="main-content" tabIndex={-1}><div className="page-fade" key={location.pathname}><Outlet /></div></main>
       </div>
       <SearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
       <QuickCreateModal open={quickOpen} onClose={() => setQuickOpen(false)} />

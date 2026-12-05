@@ -127,7 +127,8 @@ export function SidebarNav({ appearance }: { appearance: string }) {
   const [activeRoute, setActiveRoute] = useState<string | null>(null);
   const [dialog, setDialog] = useState<{ mode: "new" | "rename"; id?: string; label: string } | null>(null);
   const [deleting, setDeleting] = useState<SidebarGroup | null>(null);
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+  // 长按 250ms 才开始拖动：普通上下滑动仍然是滚动，不会误触发排序
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { delay: 250, tolerance: 8 } }));
 
   const persist = (next: SidebarGroup[]) => run(() => api.saveSettings({ sidebarGroups: next }));
 
