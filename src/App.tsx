@@ -1,7 +1,8 @@
-import { lazy, Suspense, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, type ReactNode } from "react";
 import { createBrowserRouter, RouterProvider } from "react-router-dom";
 import { AppLayout } from "./components/Layout";
 import { ErrorState, Skeleton } from "./components/ui";
+import { preloadAllRoutes } from "./preloadRoutes";
 
 const DashboardPage = lazy(() => import("./pages/DashboardPage").then((module) => ({ default: module.DashboardPage })));
 const TodayPage = lazy(() => import("./pages/TodayPage").then((module) => ({ default: module.TodayPage })));
@@ -45,5 +46,16 @@ const router = createBrowserRouter([
 ]);
 
 export function App() {
+  // 首屏渲染完、浏览器空闲时，把所有模块代码提前下好，切换时不再等下载
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      if ("requestIdleCallback" in window) {
+        (window as unknown as { requestIdleCallback: (cb: () => void) => void }).requestIdleCallback(() => preloadAllRoutes());
+      } else {
+        preloadAllRoutes();
+      }
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, []);
   return <RouterProvider router={router} />;
 }

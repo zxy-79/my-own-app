@@ -51,12 +51,11 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     return () => window.clearTimeout(timer);
   }, [saveStatus]);
 
+  // 每次写入只刷新必要的数据：system/backups 只在设置页用，没必要跟着刷
   const refreshSavedData = useCallback(async () => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ["workspace"] }),
       queryClient.invalidateQueries({ queryKey: ["dashboard"] }),
-      queryClient.invalidateQueries({ queryKey: ["system"] }),
-      queryClient.invalidateQueries({ queryKey: ["backups"] }),
     ]);
   }, [queryClient]);
 

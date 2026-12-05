@@ -2621,3 +2621,12 @@ button.application-status { cursor: pointer; }
 
 /* 页面切换时的占位，避免白屏塌陷 */
 .route-fallback { min-height: 60vh; display: grid; align-content: start; }
+
+/* 手机端关掉毛玻璃：blur 在移动 GPU 上很贵，是卡顿的主要来源之一 */
+@media (max-width: 760px) {
+  .glass-clear, .glass-regular, .topbar, .sidebar, .section, .modal, .floating-timer, .memo-pad,
+  .summary-tile, .pulse-card, .dayflow-plan, .dayflow-entry {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}

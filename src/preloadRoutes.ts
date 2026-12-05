@@ -16,6 +16,7 @@ const loaders: Record<string, () => Promise<unknown>> = {
 };
 
 const warmed = new Set<string>();
+const ALL_ROUTES = Object.keys(loaders);
 
 export function preloadRoute(route: string): void {
   if (warmed.has(route)) return;
@@ -23,4 +24,9 @@ export function preloadRoute(route: string): void {
   if (!load) return;
   warmed.add(route);
   void load().catch(() => warmed.delete(route));
+}
+
+/** 空闲时把所有模块的代码都下载好，之后切换不再等。 */
+export function preloadAllRoutes(): void {
+  for (const route of ALL_ROUTES) preloadRoute(route);
 }

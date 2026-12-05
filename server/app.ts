@@ -31,6 +31,13 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   const backups = new BackupManager(manager, store, paths);
   const app = Fastify({ logger: options.logger ?? false, bodyLimit: 2 * 1024 * 1024 });
 
+  // 响应压缩必须最先注册：注册之前定义的路由不会压缩
+  await app.register(compress, {
+    global: true,
+    threshold: 1024,
+    encodings: ["br", "gzip", "deflate"],
+  });
+
   // ---- 求职投递：标题合成 + 面试事项同步 ----
   const withApplicationTitle = (input: Record<string, any>, existing: Record<string, any> = {}): Record<string, any> => {
     if (input.company === undefined && input.position === undefined) return input;
@@ -539,13 +546,6 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     reply.header("Content-Disposition", `attachment; filename="${filename}"`);
     reply.type("application/zip");
     return reply.send(fs.createReadStream(file));
-  });
-
-  // 响应压缩：手机网络下把 JS/CSS 从几百 KB 压到几十 KB
-  await app.register(compress, {
-    global: true,
-    threshold: 1024,
-    encodings: ["br", "gzip", "deflate"],
   });
 
   if (options.serveStatic ?? process.env.NODE_ENV === "production") {
