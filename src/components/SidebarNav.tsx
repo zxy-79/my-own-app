@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { startTransition, useMemo, useRef, useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { DndContext, PointerSensor, closestCenter, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { PencilSimple, Plus, X } from "@phosphor-icons/react";
@@ -72,7 +72,8 @@ function NavItem({ link, appearance, dragging, active }: { link: SidebarLink; ap
     if (!start) return;
     if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > 8) return;
     if (window.location.pathname === link.to) return;
-    navigate(link.to);
+    // 用 transition 跳转：新页面没准备好时，旧页面保持不动，不会白屏/闪一下
+    startTransition(() => navigate(link.to));
   };
   return (
     <div
