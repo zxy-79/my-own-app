@@ -2673,3 +2673,23 @@ button.application-status { cursor: pointer; }
   from { opacity: 0; transform: translateY(4px); }
   to { opacity: 1; transform: none; }
 }
+
+/* 侧栏拖动排序手柄：只有这里能拖，列表照常滚动 */
+.nav-drag-handle {
+  width: 16px;
+  flex: 0 0 16px;
+  align-self: stretch;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: var(--text-faint);
+  opacity: .3;
+  cursor: grab;
+  touch-action: none;
+  padding: 0;
+}
+.nav-item:hover .nav-drag-handle,
+.nav-drag-handle:focus-visible { opacity: 1; }
+.nav-drag-handle:active { cursor: grabbing; }
+@media (hover: none) { .nav-drag-handle { opacity: .55; } }

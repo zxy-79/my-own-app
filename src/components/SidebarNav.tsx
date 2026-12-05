@@ -1,7 +1,7 @@
-import { startTransition, useMemo, useRef, useState } from "react";
+import { startTransition, useMemo, useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { DndContext, PointerSensor, closestCenter, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
-import { PencilSimple, Plus, X } from "@phosphor-icons/react";
+import { DotsSixVertical, PencilSimple, Plus, X } from "@phosphor-icons/react";
 import { api } from "../api";
 import { useWorkspace } from "../WorkspaceContext";
 import { classNames } from "../utils";
@@ -58,21 +58,16 @@ export function normalizeSidebar(raw: unknown): SidebarGroup[] {
   return base;
 }
 
-function NavItem({ link, appearance, dragging, active }: { link: SidebarLink; appearance: string; dragging: boolean; active: boolean }) {
+function NavItem({ link, appearance, dragging, active, onNavigateStart }: { link: SidebarLink; appearance: string; dragging: boolean; active: boolean; onNavigateStart?: () => void }) {
   const { listeners, setNodeRef, transform } = useDraggable({ id: link.to });
   const { setNodeRef: setDropRef, isOver } = useDroppable({ id: `slot:${link.to}` });
   const navigate = useNavigate();
   const style = transform ? { transform: `translate3d(0, ${transform.y}px, 0)`, zIndex: 40 } : undefined;
-  // 手机上拖拽手势会吞掉第一次点击：改用「按下→抬起且没移动」直接跳转
-  const press = useRef<{ x: number; y: number } | null>(null);
-  const handleDown = (event: React.PointerEvent) => { press.current = { x: event.clientX, y: event.clientY }; };
-  const handleUp = (event: React.PointerEvent) => {
-    const start = press.current;
-    press.current = null;
-    if (!start) return;
-    if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > 8) return;
+  // 唯一的跳转入口：立刻收抽屉 + 用 transition 切页（旧页保持到新页就绪）
+  const go = (event: React.MouseEvent) => {
+    event.preventDefault();
     if (window.location.pathname === link.to) return;
-    // 用 transition 跳转：新页面没准备好时，旧页面保持不动，不会白屏/闪一下
+    onNavigateStart?.();
     startTransition(() => navigate(link.to));
   };
   return (
@@ -82,11 +77,9 @@ function NavItem({ link, appearance, dragging, active }: { link: SidebarLink; ap
       className={classNames("nav-item", dragging && "is-dragging", isOver && !dragging && active && "is-drop-slot")}
       onPointerEnter={() => preloadRoute(link.to)}
       onTouchStart={() => preloadRoute(link.to)}
-      {...listeners}
-      onPointerDown={(event) => { handleDown(event); listeners?.onPointerDown?.(event); }}
-      onPointerUp={handleUp}
     >
-      <NavLink to={link.to} end={link.to === "/"} data-tone={link.tone} className={({ isActive }) => classNames("nav-link", isActive && "active")} title={`${link.label}（可拖到其他分组）`} draggable={false}>
+      <button type="button" className="nav-drag-handle" aria-label={`拖动 ${link.label}`} title="按住拖动排序" {...listeners}><DotsSixVertical size={13} weight="bold" /></button>
+      <NavLink to={link.to} end={link.to === "/"} onClick={go} data-tone={link.tone} className={({ isActive }) => classNames("nav-link", isActive && "active")} title={`${link.label}（拖左侧手柄可排序）`} draggable={false}>
         {appearance === "neo" ? <span className="neo-nav-emblem" data-module={link.module} aria-hidden="true" /> : <ModuleArtwork module={link.module} />}
         <span>{link.label}</span>
       </NavLink>
@@ -94,12 +87,13 @@ function NavItem({ link, appearance, dragging, active }: { link: SidebarLink; ap
   );
 }
 
-function SidebarGroupView({ group, appearance, activeRoute, onRename, onDelete }: {
+function SidebarGroupView({ group, appearance, activeRoute, onRename, onDelete, onNavigateStart }: {
   group: SidebarGroup;
   appearance: string;
   activeRoute: string | null;
   onRename: () => void;
   onDelete: () => void;
+  onNavigateStart?: () => void;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: `group:${group.id}` });
   return (
@@ -114,14 +108,14 @@ function SidebarGroupView({ group, appearance, activeRoute, onRename, onDelete }
       {group.links.map((route) => {
         const link = LINK_META[route];
         if (!link) return null;
-        return <NavItem key={route} link={link} appearance={appearance} dragging={activeRoute === route} active={activeRoute !== null} />;
+        return <NavItem key={route} link={link} appearance={appearance} dragging={activeRoute === route} active={activeRoute !== null} onNavigateStart={onNavigateStart} />;
       })}
       {group.links.length === 0 ? <span className="nav-empty-hint">把模块拖到这里</span> : null}
     </div>
   );
 }
 
-export function SidebarNav({ appearance }: { appearance: string }) {
+export function SidebarNav({ appearance, onNavigateStart }: { appearance: string; onNavigateStart?: () => void }) {
   const { data, run } = useWorkspace();
   const groups = useMemo(() => normalizeSidebar(data.settings.sidebarGroups), [data.settings.sidebarGroups]);
   const [activeRoute, setActiveRoute] = useState<string | null>(null);
@@ -178,6 +172,7 @@ export function SidebarNav({ appearance }: { appearance: string }) {
             activeRoute={activeRoute}
             onRename={() => setDialog({ mode: "rename", id: group.id, label: group.label })}
             onDelete={() => setDeleting(group)}
+            onNavigateStart={onNavigateStart}
           />
         ))}
       </DndContext>

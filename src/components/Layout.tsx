@@ -155,7 +155,7 @@ export function AppLayout() {
       <aside className={classNames("sidebar", "glass-regular", mobileNavOpen && "is-open")}>
         <div className="brand"><div className="brand-mark" aria-hidden="true"><img src={appearance === "neo" ? "/assets/neo/muzi-app-icon-brand.png" : "/assets/brand/muzi-mark.svg"} alt="" draggable={false} /></div><div className="brand-copy">{nameDraft === null ? <strong className="brand-name" title="双击修改名称" onDoubleClick={() => setNameDraft(appName)}>{appName}</strong> : <input className="brand-name-input" aria-label="应用名称" autoFocus value={nameDraft} onFocus={(event) => event.currentTarget.select()} onChange={(event) => setNameDraft(event.target.value)} onBlur={() => void saveAppName()} onKeyDown={(event) => { if (event.key === "Enter") void saveAppName(); if (event.key === "Escape") setNameDraft(null); }} />}<span>本地个人空间</span></div>{appearance === "neo" ? <span className="brand-edition">NEO / PERSONAL CONTROL DESK</span> : null}</div>
         <Button className="quick-create" onClick={() => setQuickOpen(true)}><Plus size={18} />快速新增</Button>
-        <SidebarNav appearance={appearance} />
+        <SidebarNav appearance={appearance} onNavigateStart={() => setMobileNavOpen(false)} />
         <div className="sidebar-foot">
           <div className={classNames("local-state", system.data?.backupStatus?.state === "error" && "backup-error")}><span className="status-dot" /><div><strong>{system.data?.backupStatus?.state === "error" ? "自动备份失败" : "仅保存在这台电脑"}</strong><small>{system.data?.backupStatus?.state === "error" ? system.data.backupStatus.lastError : system.data?.latestBackup ? `备份于 ${formatDateTime(system.data.latestBackup.createdAt)}` : "等待首次备份"}</small></div></div>
         </div>
