@@ -33,15 +33,60 @@ export function DashboardPage() {
     if (activeMemo && !memoId) { setMemo(activeMemo.content); setSavedMemo(activeMemo.content); setMemoId(activeMemo.id); }
   }, [activeMemo, memoId]);
 
+  // 已经排进今天的条目先本地隐藏，避免仍然留在「需要关注」里
+  const [scheduled, setScheduled] = useState<string[]>([]);
   // 「需要关注」点一下就完成，不再跳模块
   const completeAttention = async (item: Record<string, any>) => {
     const type = String(item.attention_type ?? "");
     const id = String(item.id);
-    if (type === "overdue") await run(() => api.completePlan(id));
-    else if (type === "deliverable") await run(() => api.update("consultingDeliverables", id, { status: "done" }));
-    else if (type === "followup") await run(() => api.update("consultingFollowups", id, { status: "done" }));
-    else if (type === "workout") await run(() => api.update("workouts", id, { status: "completed" }));
+    const title = String(item.display_title || item.title || item.name || item.content || "");
+    if (type === "overdue") {
+      await run(() => api.completePlan(id));
+    } else {
+      if (type === "deliverable") await run(() => api.update("consultingDeliverables", id, { status: "done" }));
+      else if (type === "followup") await run(() => api.update("consultingFollowups", id, { status: "done" }));
+      else if (type === "workout") await run(() => api.update("workouts", id, { status: "completed" }));
+      // 非计划类没有完成记录，这里补一条零时长进度，保证今日进程里看得见
+      const now = new Date().toISOString();
+      await run(() => api.create("timeEntries", {
+        entry_date: date,
+        title,
+        source: "manual",
+        started_at: now,
+        ended_at: now,
+        minutes: 0,
+        crosses_midnight: 0,
+        notes: "完成记录（未单独计时）",
+      }));
+    }
     await dashboard.refetch();
+  };
+  // 右侧「待」：把这条安排进今天的规划（开始时间取此刻）
+  const scheduleAttention = async (item: Record<string, any>) => {
+    const type = String(item.attention_type ?? "");
+    const id = String(item.id);
+    const title = String(item.display_title || item.title || item.name || item.content || "");
+    const now = new Date();
+    const clock = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    setScheduled((list) => [...list, id]);
+    try {
+      if (type === "overdue") {
+        await run(() => api.postponePlan(id, date));
+      } else {
+        await run(() => api.create("planItems", {
+          title,
+          plan_date: date,
+          start_time: clock,
+          priority: "high",
+          source_module: String(item.module ?? ""),
+          source_entity_type: type,
+          source_entity_id: id,
+        }));
+      }
+      await dashboard.refetch();
+    } catch {
+      setScheduled((list) => list.filter((value) => value !== id));
+    }
   };
   const persistMemo = useCallback(async () => {
     if (memo === savedMemo || (!memo.trim() && !memoId)) return;
@@ -57,7 +102,7 @@ export function DashboardPage() {
       setMemoError((error as Error).message);
       throw error;
     }
-  }, [memo, memoId, run, savedMemo]);
+  }, [memo, memoId, run, savedMemo, setMemoId, setSavedMemo]);
 
   useEffect(() => {
     if (memo === savedMemo || (!memo.trim() && !memoId)) return;
@@ -70,6 +115,7 @@ export function DashboardPage() {
   if (dashboard.isLoading) return <><PageHeader icon={<ModuleArtwork module="dashboard" />} eyebrow="今天" title="正在整理你的工作台" description="读取今天的计划和各模块状态" /><Skeleton lines={8} /></>;
   if (dashboard.error || !dashboard.data) return <ErrorState message={(dashboard.error as Error)?.message ?? "首页数据不可用"} onRetry={() => dashboard.refetch()} />;
   const value = dashboard.data;
+  const visibleAttention = value.attention.filter((item) => !scheduled.includes(String(item.id)));
   return (
     <div className="dashboard-page">
       <PageHeader icon={<ModuleArtwork module="dashboard" />} eyebrow={new Intl.DateTimeFormat("zh-CN", { weekday: "long" }).format(new Date())} title={`${new Intl.DateTimeFormat("zh-CN", { month: "long", day: "numeric" }).format(new Date())}，从重点开始`} description="今天的行动、提醒和工作生活状态都在这里。" actions={<Button onClick={() => navigate("/today?new=1")}><Plus size={17} />添加今日事项</Button>} />
@@ -87,6 +133,25 @@ export function DashboardPage() {
         <button onClick={() => navigate("/fitness?new=workout")}><Barbell size={17} />记录训练</button>
         <button onClick={() => navigate("/diet?new=meal")}><ForkKnife size={17} />记录饮食</button>
       </nav>
+      <Section title="需要关注" description="逾期、跟进与今日提醒：点左侧圆圈=完成并记进今日进度；点右侧「待」=排进今日规划">
+        {visibleAttention.length ? (
+          <div className="attention-list">
+            {visibleAttention.map((item) => {
+              const title = String(item.display_title || item.title || item.name || item.content || "");
+              return (
+                <div className="attention-row" key={`${item.attention_type}-${item.id}`}>
+                  <button type="button" className="attention-done" title="标记完成" aria-label={`完成 ${title}`} onClick={() => void completeAttention(item)} />
+                  <div className="attention-copy">
+                    <strong>{title}</strong>
+                    <small>{item.due_date ? `截止 ${formatDate(item.due_date)}` : item.followup_at ? `跟进 ${formatDate(item.followup_at)}` : "需要处理"}</small>
+                  </div>
+                  <button type="button" className="attention-schedule" title="排进今日规划" onClick={() => void scheduleAttention(item)}>待</button>
+                </div>
+              );
+            })}
+          </div>
+        ) : <p className="quiet-line">目前没有需要关注的事。</p>}
+      </Section>
       <DashboardPulse applications={data.applications} studyLogs={data.studyLogs} studyPoints={data.studyPoints} date={date} onNavigate={navigate} />
       <div className="dashboard-grid">
         <div className="dashboard-primary">
@@ -102,9 +167,7 @@ export function DashboardPage() {
             <div className="memo-pad"><NotePencil size={19} /><textarea ref={memoInput} aria-label="快速备忘" value={memo} onChange={(event) => setMemo(event.target.value)} placeholder="记下一闪而过的想法……" />{memoError ? <small className="field-error">{memoError}</small> : null}</div>
             {memoId ? <div className="memo-actions"><Button size="sm" variant="ghost" onClick={async () => { await run(() => api.convertMemo(memoId, "planItems", { plan_date: date })); setMemo(""); setSavedMemo(""); setMemoId(null); }}>转为今日事项</Button><Button size="sm" variant="ghost" onClick={async () => { await run(() => api.convertMemo(memoId, "mediaContents", { stage: "idea" })); setMemo(""); setSavedMemo(""); setMemoId(null); }}>转为内容灵感</Button></div> : null}
           </Section>
-          <Section title="需要关注" description="到期、跟进与今日提醒">
-            {value.attention.length ? <div className="attention-list">{value.attention.map((item) => <button key={`${item.attention_type}-${item.id}`} onClick={() => void completeAttention(item)} title="点击标记完成"><span className="attention-mark" /><div><strong>{item.display_title || item.title || item.name || item.content}</strong><small>{item.due_date ? `截止 ${formatDate(item.due_date)}` : item.followup_at ? `跟进 ${formatDate(item.followup_at)}` : "需要处理"}</small></div><Check size={16} /></button>)}</div> : <p className="quiet-line">目前没有紧急事项。</p>}
-          </Section>
+
         </aside>
       </div>
       <Section title="各模块摘要" description="只展示近期真正需要留意的内容">

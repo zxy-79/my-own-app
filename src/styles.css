@@ -2722,3 +2722,42 @@ button.application-status { cursor: pointer; }
   .form-grid { grid-template-columns: minmax(0, 1fr); }
   .form-field-wide { grid-column: auto; }
 }
+
+/* 「需要关注」两条操作：左侧空心圆=完成，右侧蓝色「待」=排进今天 */
+.attention-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-inset);
+  background: var(--surface-sheet);
+}
+.attention-done {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 50%;
+  background: transparent;
+  transition: border-color var(--motion-control) ease, background var(--motion-control) ease;
+}
+.attention-done:hover { border-color: var(--accent); background: var(--accent-soft); }
+.attention-copy { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.attention-copy strong { font-size: 12px; font-weight: 560; color: var(--text); overflow-wrap: anywhere; }
+.attention-copy small { color: var(--text-faint); font-size: 10.5px; }
+.attention-schedule {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent-deep);
+  font-size: 11px;
+  font-weight: 650;
+  transition: background var(--motion-control) ease, color var(--motion-control) ease;
+}
+.attention-schedule:hover { background: var(--accent); color: #fff; }

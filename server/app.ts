@@ -239,12 +239,33 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     return reply.code(204).send();
   });
 
+  // 完成计划时顺手写一条“零时长”的今日进度：过期事项补完也能在今日进程里看到
+  const recordCompletionEntry = (item: Record<string, any>, completedAt: string) => {
+    // 记在「完成的那天」，过期事项补完也出现在今天的今日进度里
+    const entryDate = completedAt.slice(0, 10);
+    const existing = store.list("timeEntries").find((entry) => entry.ref_id === item.id && entry.entry_date === entryDate);
+    if (existing) return;
+    store.create("timeEntries", {
+      entry_date: entryDate,
+      title: item.title,
+      source: "plan",
+      ref_type: "plan_item",
+      ref_id: item.id,
+      started_at: completedAt,
+      ended_at: completedAt,
+      minutes: 0,
+      crosses_midnight: 0,
+      notes: "完成记录（未单独计时）",
+    });
+  };
+
   app.post("/api/plan-items/:id/complete", async (request) => {
     const { id } = request.params as { id: string };
     const item = store.get("planItems", id);
     const now = new Date().toISOString();
     const updated = store.update("planItems", id, { status: "done", completed_at: now });
     syncSource(item, "complete");
+    recordCompletionEntry(item, now);
     return { data: updated };
   });
 
@@ -254,6 +275,10 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     const { id } = request.params as { id: string };
     const item = store.get("planItems", id);
     const updated = store.update("planItems", id, { status: "todo", completed_at: null });
+    for (const entry of store.list("timeEntries")) {
+      if (entry.ref_id !== id || Number(entry.minutes) !== 0) continue;
+      store.softDelete("timeEntries", entry.id);
+    }
     syncSource(item, "reopen");
     return { data: updated };
   });
