@@ -2593,3 +2593,19 @@ button.application-status { cursor: pointer; }
 .dev-log-date { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; color: var(--text-soft); font-size: 11.5px; }
 .dev-log-date input { min-height: 30px; padding: 0 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-sheet); color: var(--text); font-size: 12px; }
 .dev-log-date button { color: var(--accent-deep); }
+
+/* 开发日志：桌面端固定高度、内部滚动，长日志不再把页面撑长 */
+@media (min-width: 761px) {
+  .dev-log-scroll {
+    max-height: clamp(320px, 54vh, 640px);
+    overflow-y: auto;
+    padding-right: 8px;
+    margin-right: -8px;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--text-faint) 45%, transparent) transparent;
+  }
+  .dev-log-scroll::-webkit-scrollbar { width: 8px; }
+  .dev-log-scroll::-webkit-scrollbar-thumb { border-radius: 999px; background: color-mix(in srgb, var(--text-faint) 35%, transparent); }
+  .dev-log-scroll::-webkit-scrollbar-track { background: transparent; }
+}

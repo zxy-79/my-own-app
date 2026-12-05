@@ -90,6 +90,7 @@ export function DevelopmentPage() {
               description="每个项目按天连续记录，同一天再次进来就接着往下写"
               action={<Button variant="secondary" size="sm" onClick={() => openLog(today)}><Notebook size={15} />写日志</Button>}
             >
+              <div className="dev-log-scroll">
               {todayLog ? (
                 <article className="dev-log-day">
                   <header>
@@ -113,6 +114,7 @@ export function DevelopmentPage() {
                   ))}
                 </div>
               ) : null}
+              </div>
             </Section>
             <Section title="工作项" description="功能、需求、Bug 与技术问题" action={<div className="work-section-actions"><div className="compact-filter"><button className={filter === "open" ? "active" : ""} onClick={() => setFilter("open")}>未完成</button><button className={filter === "bug" ? "active" : ""} onClick={() => setFilter("bug")}>Bug</button><button className={filter === "all" ? "active" : ""} onClick={() => setFilter("all")}>全部</button></div><Button size="sm" onClick={() => setDialog({ type: "work" })}><Plus size={15} />添加工作项</Button></div>}>
               {workItems.length ? <div className="work-list">{workItems.map((item) => <WorkItem key={item.id} item={item} milestone={milestones.find((value) => value.id === item.milestone_id)} onEdit={() => setDialog({ type: "work", item })} onDone={() => run(() => api.update("devWorkItems", item.id, { status: "done" }))} onPlan={() => run(() => api.create("planItems", { title: item.title, plan_date: localDate(), source_module: "development", source_entity_type: "dev_work_item", source_entity_id: item.id, priority: item.priority }))} onDelete={() => run(() => api.remove("devWorkItems", item.id))} />)}</div> : <EmptyState title="当前筛选没有工作项" description="添加一个功能、需求、Bug 或技术问题。" action={<Button variant="secondary" size="sm" onClick={() => setDialog({ type: "work" })}>添加第一个工作项</Button>} />}
