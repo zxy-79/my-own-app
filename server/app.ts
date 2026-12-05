@@ -1,5 +1,6 @@
 import Fastify, { type FastifyInstance } from "fastify";
 import fastifyStatic from "@fastify/static";
+import compress from "@fastify/compress";
 import fs from "node:fs";
 import path from "node:path";
 import { spawn } from "node:child_process";
@@ -538,6 +539,13 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     reply.header("Content-Disposition", `attachment; filename="${filename}"`);
     reply.type("application/zip");
     return reply.send(fs.createReadStream(file));
+  });
+
+  // 响应压缩：手机网络下把 JS/CSS 从几百 KB 压到几十 KB
+  await app.register(compress, {
+    global: true,
+    threshold: 1024,
+    encodings: ["br", "gzip", "deflate"],
   });
 
   if (options.serveStatic ?? process.env.NODE_ENV === "production") {
