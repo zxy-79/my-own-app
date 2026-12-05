@@ -2630,3 +2630,27 @@ button.application-status { cursor: pointer; }
     backdrop-filter: none !important;
   }
 }
+
+/* 切页时的顶部细进度条：即使页面要等一会儿，也能立刻看到反馈 */
+.topbar::after {
+  content: "";
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 4px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  opacity: 0;
+  transition: opacity .15s ease;
+  pointer-events: none;
+}
+.topbar[data-navigating="true"]::after {
+  opacity: 1;
+  animation: topbar-progress 1s linear infinite;
+}
+@keyframes topbar-progress {
+  0% { transform: translateX(-30%) scaleX(.3); }
+  50% { transform: translateX(10%) scaleX(.6); }
+  100% { transform: translateX(60%) scaleX(.3); }
+}

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Outlet, useLocation, useNavigation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
   MagnifyingGlass, Plus, FloppyDisk, CheckCircle, WarningCircle, SidebarSimple,
@@ -46,6 +46,8 @@ const routeMeta: Record<string, { label: string; module: ModuleArtworkName; tone
 export function AppLayout() {
   const { data, run, saveNow, saveStatus } = useWorkspace();
   const location = useLocation();
+  const navigation = useNavigation();
+  const navigating = navigation.state !== "idle";
   const [collapsed, setCollapsed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [nameDraft, setNameDraft] = useState<string | null>(null);
@@ -159,7 +161,7 @@ export function AppLayout() {
         </div>
       </aside>
       <div className="app-main">
-        <header className="topbar glass-clear">
+        <header className="topbar glass-clear" data-navigating={navigating ? "true" : "false"}>
           <div className="topbar-left">
             <IconButton label={mobileNavOpen ? "收起导航" : collapsed ? "展开导航" : "收起导航"} onClick={() => { if (window.matchMedia("(max-width: 760px)").matches) setMobileNavOpen((value) => !value); else setCollapsed((value) => !value); }}><SidebarSimple size={20} /></IconButton>
             <span className="toolbar-page-icon" data-tone={currentPage.tone} aria-hidden="true"><ModuleArtwork module={currentPage.module} /></span>
