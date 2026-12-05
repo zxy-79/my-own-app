@@ -18,7 +18,7 @@ const EntertainmentPage = lazy(() => import("./pages/EntertainmentPage").then((m
 const SettingsPage = lazy(() => import("./pages/SettingsPage").then((module) => ({ default: module.SettingsPage })));
 
 function LazyPage({ children }: { children: ReactNode }) {
-  return <Suspense fallback={<Skeleton lines={8} />}>{children}</Suspense>;
+  return <Suspense fallback={<div className="route-fallback"><Skeleton lines={8} /></div>}>{children}</Suspense>;
 }
 
 const router = createBrowserRouter([

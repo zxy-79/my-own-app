@@ -9,12 +9,12 @@ import { Badge, Button, EmptyState, ErrorState, PageHeader, Section, Skeleton } 
 import { ModuleArtwork, type ModuleArtworkName } from "../components/ModuleArtwork";
 
 const summaryMeta: Record<string, { title: string; route: string; module: ModuleArtworkName; empty: string }> = {
-  media: { title: "自媒体", route: "/media", module: "media", empty: "暂无待发布内容" },
+  dayflow: { title: "今日进程", route: "/dayflow", module: "dayflow", empty: "今天还没记进度" },
+  study: { title: "学习记录", route: "/study", module: "study", empty: "今天还没学习" },
+  knowledge: { title: "知识库", route: "/knowledge", module: "knowledge", empty: "还没有笔记" },
   development: { title: "开发工作", route: "/development", module: "development", empty: "暂无高优先级问题" },
-  consulting: { title: "咨询工作", route: "/consulting", module: "consulting", empty: "暂无待跟进事项" },
   fitness: { title: "健身计划", route: "/fitness", module: "fitness", empty: "暂无近期训练" },
-  diet: { title: "饮食计划", route: "/diet", module: "diet", empty: "今天还没有餐食记录" },
-  entertainment: { title: "游戏娱乐", route: "/entertainment", module: "entertainment", empty: "暂无正在进行的游戏" },
+  entertainment: { title: "游戏娱乐", route: "/entertainment", module: "entertainment", empty: "暂无进行中的游戏" },
 };
 
 export function DashboardPage() {
@@ -33,6 +33,16 @@ export function DashboardPage() {
     if (activeMemo && !memoId) { setMemo(activeMemo.content); setSavedMemo(activeMemo.content); setMemoId(activeMemo.id); }
   }, [activeMemo, memoId]);
 
+  // 「需要关注」点一下就完成，不再跳模块
+  const completeAttention = async (item: Record<string, any>) => {
+    const type = String(item.attention_type ?? "");
+    const id = String(item.id);
+    if (type === "overdue") await run(() => api.completePlan(id));
+    else if (type === "deliverable") await run(() => api.update("consultingDeliverables", id, { status: "done" }));
+    else if (type === "followup") await run(() => api.update("consultingFollowups", id, { status: "done" }));
+    else if (type === "workout") await run(() => api.update("workouts", id, { status: "completed" }));
+    await dashboard.refetch();
+  };
   const persistMemo = useCallback(async () => {
     if (memo === savedMemo || (!memo.trim() && !memoId)) return;
     try {
@@ -93,14 +103,14 @@ export function DashboardPage() {
             {memoId ? <div className="memo-actions"><Button size="sm" variant="ghost" onClick={async () => { await run(() => api.convertMemo(memoId, "planItems", { plan_date: date })); setMemo(""); setSavedMemo(""); setMemoId(null); }}>转为今日事项</Button><Button size="sm" variant="ghost" onClick={async () => { await run(() => api.convertMemo(memoId, "mediaContents", { stage: "idea" })); setMemo(""); setSavedMemo(""); setMemoId(null); }}>转为内容灵感</Button></div> : null}
           </Section>
           <Section title="需要关注" description="到期、跟进与今日提醒">
-            {value.attention.length ? <div className="attention-list">{value.attention.map((item) => <button key={`${item.attention_type}-${item.id}`} onClick={() => navigate(item.module === "today" ? "/today" : `/${item.module}`)}><span className="attention-mark" /><div><strong>{item.display_title || item.title || item.name || item.content}</strong><small>{item.due_date ? `截止 ${formatDate(item.due_date)}` : item.followup_at ? `跟进 ${formatDate(item.followup_at)}` : "需要处理"}</small></div><ArrowRight size={16} /></button>)}</div> : <p className="quiet-line">目前没有紧急事项。</p>}
+            {value.attention.length ? <div className="attention-list">{value.attention.map((item) => <button key={`${item.attention_type}-${item.id}`} onClick={() => void completeAttention(item)} title="点击标记完成"><span className="attention-mark" /><div><strong>{item.display_title || item.title || item.name || item.content}</strong><small>{item.due_date ? `截止 ${formatDate(item.due_date)}` : item.followup_at ? `跟进 ${formatDate(item.followup_at)}` : "需要处理"}</small></div><Check size={16} /></button>)}</div> : <p className="quiet-line">目前没有紧急事项。</p>}
           </Section>
         </aside>
       </div>
       <Section title="各模块摘要" description="只展示近期真正需要留意的内容">
         <div className="summary-grid">{Object.entries(summaryMeta).filter(([key]) => !Array.isArray(data.settings.dashboardModules) || data.settings.dashboardModules.includes(key)).map(([key, meta]) => {
-          const items = value.summaries[key] ?? [];
-          return <button className="summary-tile" data-module={key} key={key} onClick={() => navigate(meta.route)}><div className="summary-top"><ModuleArtwork module={meta.module} loading="lazy" /><span>{meta.title}</span><ArrowRight size={16} /></div>{items.length ? <><strong>{items[0].title || items[0].name || items[0].content}</strong><small>{items.length > 1 ? `另外还有 ${items.length - 1} 项` : "查看详情"}</small></> : <small>{meta.empty}</small>}</button>;
+          const summary = value.summaries[key];
+          return <button className="summary-tile" data-module={key} key={key} onClick={() => navigate(meta.route)}><div className="summary-top"><ModuleArtwork module={meta.module} loading="lazy" /><span>{meta.title}</span><ArrowRight size={16} /></div>{summary ? <><strong>{summary.primary}</strong><small>{summary.secondary}</small></> : <small>{meta.empty}</small>}</button>;
         })}</div>
       </Section>
     </div>

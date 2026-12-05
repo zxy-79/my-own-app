@@ -46,7 +46,7 @@ export type DashboardData = {
   timeline: Entity[];
   unscheduled: Entity[];
   attention: Entity[];
-  summaries: Record<string, Entity[]>;
+  summaries: Record<string, { primary: string; secondary: string }>;
 };
 
 export type BackupRecord = {

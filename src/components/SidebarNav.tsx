@@ -1,10 +1,11 @@
-import { useMemo, useState } from "react";
-import { NavLink } from "react-router-dom";
+import { useMemo, useRef, useState } from "react";
+import { NavLink, useNavigate } from "react-router-dom";
 import { DndContext, PointerSensor, closestCenter, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { PencilSimple, Plus, X } from "@phosphor-icons/react";
 import { api } from "../api";
 import { useWorkspace } from "../WorkspaceContext";
 import { classNames } from "../utils";
+import { preloadRoute } from "../preloadRoutes";
 import { Button, ConfirmDialog, Modal } from "./ui";
 import { ModuleArtwork, type ModuleArtworkName } from "./ModuleArtwork";
 
@@ -60,13 +61,29 @@ export function normalizeSidebar(raw: unknown): SidebarGroup[] {
 function NavItem({ link, appearance, dragging, active }: { link: SidebarLink; appearance: string; dragging: boolean; active: boolean }) {
   const { listeners, setNodeRef, transform } = useDraggable({ id: link.to });
   const { setNodeRef: setDropRef, isOver } = useDroppable({ id: `slot:${link.to}` });
+  const navigate = useNavigate();
   const style = transform ? { transform: `translate3d(0, ${transform.y}px, 0)`, zIndex: 40 } : undefined;
+  // 手机上拖拽手势会吞掉第一次点击：改用「按下→抬起且没移动」直接跳转
+  const press = useRef<{ x: number; y: number } | null>(null);
+  const handleDown = (event: React.PointerEvent) => { press.current = { x: event.clientX, y: event.clientY }; };
+  const handleUp = (event: React.PointerEvent) => {
+    const start = press.current;
+    press.current = null;
+    if (!start) return;
+    if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > 8) return;
+    if (window.location.pathname === link.to) return;
+    navigate(link.to);
+  };
   return (
     <div
       ref={(node) => { setNodeRef(node); setDropRef(node); }}
       style={style}
       className={classNames("nav-item", dragging && "is-dragging", isOver && !dragging && active && "is-drop-slot")}
+      onPointerEnter={() => preloadRoute(link.to)}
+      onTouchStart={() => preloadRoute(link.to)}
       {...listeners}
+      onPointerDown={(event) => { handleDown(event); listeners?.onPointerDown?.(event); }}
+      onPointerUp={handleUp}
     >
       <NavLink to={link.to} end={link.to === "/"} data-tone={link.tone} className={({ isActive }) => classNames("nav-link", isActive && "active")} title={`${link.label}（可拖到其他分组）`} draggable={false}>
         {appearance === "neo" ? <span className="neo-nav-emblem" data-module={link.module} aria-hidden="true" /> : <ModuleArtwork module={link.module} />}

@@ -2609,3 +2609,15 @@ button.application-status { cursor: pointer; }
   .dev-log-scroll::-webkit-scrollbar-thumb { border-radius: 999px; background: color-mix(in srgb, var(--text-faint) 35%, transparent); }
   .dev-log-scroll::-webkit-scrollbar-track { background: transparent; }
 }
+
+/* 手机端输入框 ≥16px，避免 iOS 聚焦时自动放大页面 */
+@media (max-width: 760px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, select { font-size: 16px !important; }
+}
+
+/* 导航项：告诉浏览器这是点击，别等双击判断 */
+.nav-link { touch-action: manipulation; }
+.nav-item { touch-action: manipulation; }
+
+/* 页面切换时的占位，避免白屏塌陷 */
+.route-fallback { min-height: 60vh; display: grid; align-content: start; }
