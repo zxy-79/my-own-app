@@ -2590,3 +2590,6 @@ button.application-status { cursor: pointer; }
 .kb-create input { width: 100%; min-height: 30px; padding: 0 8px; border: 1px solid var(--accent); border-radius: 6px; background: var(--surface-raised); color: var(--text); font-size: 13px; }
 .kb-create input:focus { outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
 .kb-row-note input[type="checkbox"] { width: 12px; height: 12px; flex: 0 0 12px; }
+.dev-log-date { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; color: var(--text-soft); font-size: 11.5px; }
+.dev-log-date input { min-height: 30px; padding: 0 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-sheet); color: var(--text); font-size: 12px; }
+.dev-log-date button { color: var(--accent-deep); }

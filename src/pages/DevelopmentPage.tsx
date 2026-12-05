@@ -28,10 +28,18 @@ export function DevelopmentPage() {
   const project = data.devProjects.find((item) => item.id === projectId);
   const milestones = data.devMilestones.filter((item) => item.project_id === projectId);
   const workItems = useMemo(() => data.devWorkItems.filter((item) => item.project_id === projectId && (filter === "all" || (filter === "open" ? item.status !== "done" : item.item_type === filter))), [data.devWorkItems, filter, projectId]);
-  const logs = useMemo(
-    () => data.devLogs.filter((item) => item.project_id === projectId).sort((a, b) => String(b.log_date).localeCompare(String(a.log_date))),
-    [data.devLogs, projectId],
-  );
+  // 只保留有内容的日志，同一天多条时取最后更新的那条
+  const logs = useMemo(() => {
+    const seen = new Map<string, Record<string, any>>();
+    for (const item of data.devLogs) {
+      if (item.project_id !== projectId) continue;
+      if (!String(item.content ?? "").trim()) continue;
+      const date = String(item.log_date);
+      const current = seen.get(date);
+      if (!current || String(item.updated_at) > String(current.updated_at)) seen.set(date, item);
+    }
+    return [...seen.values()].sort((a, b) => String(b.log_date).localeCompare(String(a.log_date)));
+  }, [data.devLogs, projectId]);
   const today = localDate();
   const todayLog = logs.find((item) => item.log_date === today);
   const historyLogs = logs.filter((item) => item.log_date !== today);
@@ -39,22 +47,35 @@ export function DevelopmentPage() {
   const [logDraft, setLogDraft] = useState("");
 
   const openLog = (date: string, log?: Record<string, any>) => {
-    setLogDialog({ date, log });
-    setLogDraft(log?.content ?? (date === today ? todayLog?.content ?? "" : ""));
+    const existing = log ?? data.devLogs.find((item) => item.project_id === projectId && item.log_date === date);
+    setLogDialog({ date, log: existing });
+    setLogDraft(String(existing?.content ?? ""));
   };
 
+  // 在弹窗里换日期：带出那一天已有的内容
+  const switchLogDate = (next: string) => {
+    const existing = data.devLogs.find((item) => item.project_id === projectId && item.log_date === next);
+    setLogDialog({ date: next, log: existing });
+    setLogDraft(String(existing?.content ?? ""));
+  };
+
+  // 同一天只有一条：有就更新，删空就整条移入回收站
   const saveLog = async () => {
     if (!logDialog) return;
-    const existing = logDialog.log ?? (logDialog.date === today ? todayLog : undefined);
-    const content = logDraft;
+    const date = logDialog.date;
+    const content = logDraft.trim();
+    const existing = data.devLogs.find((item) => item.project_id === projectId && item.log_date === date);
     setLogDialog(null);
+    if (!content) {
+      if (existing) await run(() => api.remove("devLogs", existing.id));
+      return;
+    }
     if (existing) {
-      if (content === existing.content) return;
+      if (content === String(existing.content ?? "")) return;
       await run(() => api.update("devLogs", existing.id, { content }));
       return;
     }
-    if (!content.trim()) return;
-    await run(() => api.create("devLogs", { project_id: projectId, log_date: logDialog.date, content }));
+    await run(() => api.create("devLogs", { project_id: projectId, log_date: date, content }));
   };
   return (
     <div>
@@ -69,10 +90,16 @@ export function DevelopmentPage() {
               description="每个项目按天连续记录，同一天再次进来就接着往下写"
               action={<Button variant="secondary" size="sm" onClick={() => openLog(today)}><Notebook size={15} />写日志</Button>}
             >
-              <article className="dev-log-day">
-                <header><time>今天 · {dayLabel(today)}</time></header>
-                {todayLog?.content ? <p className="dev-log-body">{todayLog.content}</p> : <p className="quiet-line">还没有日志，点右上角写一条。</p>}
-              </article>
+              {todayLog ? (
+                <article className="dev-log-day">
+                  <header>
+                    <time>今天 · {dayLabel(today)}</time>
+                    <button type="button" className="text-button dev-log-edit" title="编辑今天的日志" onClick={() => openLog(today, todayLog)}><PencilSimple size={13} />编辑</button>
+                  </header>
+                  <p className="dev-log-body">{todayLog.content}</p>
+                </article>
+              ) : null}
+              {!todayLog && !historyLogs.length ? <p className="quiet-line">还没有日志，点右上角「写日志」，可以补写以前某一天。</p> : null}
               {historyLogs.length ? (
                 <div className="dev-log-history">
                   {historyLogs.map((item) => (
@@ -99,11 +126,16 @@ export function DevelopmentPage() {
       <Modal
         open={Boolean(logDialog)}
         title="记录开发日志"
-        description={logDialog ? `${dayLabel(logDialog.date)} · 只有点保存才会写入` : ""}
+        description={logDialog ? `${dayLabel(logDialog.date)} · 可以补写过去某一天，只有点保存才会写入` : ""}
         wide
         onClose={() => setLogDialog(null)}
       >
         <div className="dev-log-modal">
+          <label className="dev-log-date">
+            <span>写哪一天</span>
+            <input type="date" max={today} value={logDialog?.date ?? today} onChange={(event) => { if (event.target.value) switchLogDate(event.target.value); }} />
+            {logDialog && logDialog.date !== today ? <button type="button" className="text-button" onClick={() => switchLogDate(today)}>回到今天</button> : null}
+          </label>
           <textarea
             className="dev-log-input"
             rows={10}
