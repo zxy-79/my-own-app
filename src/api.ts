@@ -6,10 +6,16 @@ export class ApiError extends Error {
   }
 }
 
-// 请求最多等 8 秒：超时就明确报错，不让界面「卡住没反应」
+// 请求最多等 12 秒：超时就明确报错，不让界面「卡住没反应」
 const REQUEST_TIMEOUT = 12000;
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
+  // 没网时立刻告诉用户，不要干等超时
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    const message = "当前没有网络连接，请连上网后重试";
+    window.dispatchEvent(new CustomEvent("muzi:error", { detail: message }));
+    throw new ApiError(message, 0);
+  }
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT);
   let response: Response;

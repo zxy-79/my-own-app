@@ -2888,3 +2888,13 @@ button.application-status { cursor: pointer; }
   background: var(--accent);
   color: #fff;
 }
+
+/* 手机端提示条放顶部，避免挡住弹窗底部的保存按钮 */
+@media (max-width: 760px) {
+  .error-toast {
+    top: calc(10px + env(safe-area-inset-top));
+    bottom: auto;
+    animation: toast-in-top 160ms ease both;
+  }
+  @keyframes toast-in-top { from { opacity: 0; transform: translate(-50%, -8px); } }
+}

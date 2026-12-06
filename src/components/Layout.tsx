@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { Outlet, useLocation, useNavigation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -227,6 +228,13 @@ export function AppLayout() {
       <SearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
       <QuickCreateModal open={quickOpen} onClose={() => setQuickOpen(false)} />
       {exitState === "done" ? <ExitScreen /> : null}
+      {toast ? createPortal(
+        <div className="error-toast" role="alert">
+          <span>{toast}</span>
+          <button type="button" onClick={() => setToast(null)} aria-label="关闭提示">×</button>
+        </div>,
+        document.body,
+      ) : null}
     </div>
     </TimerLayer>
   );
