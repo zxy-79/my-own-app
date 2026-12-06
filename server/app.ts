@@ -467,6 +467,35 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     };
   };
 
+  // 自动生成每日小结：北京时间每天 1 点后，把「昨天」以及最近 7 天里缺的补上。
+  // 判定依据是北京时间的日期，服务器本身跑在 UTC。
+  const beijingDayString = (offsetDays: number) => {
+    const shifted = new Date(Date.now() + 8 * 3600 * 1000 - offsetDays * 86400 * 1000);
+    return shifted.toISOString().slice(0, 10);
+  };
+  const ensureRecentDaySummaries = () => {
+    const existing = new Set(store.list("daySummaries").map((item) => String(item.summary_date)));
+    const finishedBefore = new Date(Date.now() + 8 * 3600 * 1000 - 3600 * 1000).toISOString().slice(0, 10);
+    for (let offset = 1; offset <= 7; offset += 1) {
+      const date = beijingDayString(offset);
+      if (date > finishedBefore) continue; // 那一天还没过完 1 小时，先不生成
+      if (existing.has(date)) continue;
+      const built = buildDaySummary(date);
+      // 没任何数据的空白日不生成，避免刷出一堆空小结
+      const hasWorkout = store.list("workouts").some((item) => item.workout_date === date);
+      const hasData = built.segments > 0 || built.planned > 0 || Number(built.minutes) > 0 || hasWorkout;
+      if (!hasData) continue;
+      store.create("daySummaries", built);
+      existing.add(date);
+    }
+  };
+  const summaryTimer = setInterval(() => {
+    try { ensureRecentDaySummaries(); } catch { /* 生成失败不影响使用，下次再试 */ }
+  }, 30 * 60 * 1000);
+  summaryTimer.unref?.();
+  setTimeout(() => {
+    try { ensureRecentDaySummaries(); } catch { /* 启动补跑失败忽略 */ }
+  }, 3000).unref?.();
   app.get("/api/day-summaries/:date", async (request) => {
     const { date } = request.params as { date: string };
     const existing = store.list("daySummaries").find((item) => item.summary_date === date);
