@@ -2923,3 +2923,7 @@ button.application-status { cursor: pointer; }
 .nav-item.is-sorting { cursor: grab; outline: 1px dashed var(--border-strong); outline-offset: -1px; }
 .nav-item.is-sorting .nav-link { cursor: grab; }
 .nav-item.is-dragging { outline: none; border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 8px 20px rgba(47, 125, 140, .18); }
+
+/* 排序模式下：导航项完全接管触摸，避免被页面滚动抢走（此时点空白处仍可滚动） */
+.nav-item.is-sorting { touch-action: none; }
+.nav-item.is-sorting * { touch-action: none; }

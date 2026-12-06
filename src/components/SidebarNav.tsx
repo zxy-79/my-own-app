@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { DndContext, PointerSensor, closestCenter, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { ArrowsDownUp, Check, PencilSimple, Plus, X } from "@phosphor-icons/react";
@@ -64,9 +64,14 @@ function NavItem({ link, appearance, dragging, active, onNavigateStart, sortMode
   const navigate = useNavigate();
   const style = transform ? { transform: `translate3d(0, ${transform.y}px, 0)`, zIndex: 40 } : undefined;
   // 唯一的跳转入口：先收抽屉，再立刻跳转（不等页面准备好，避免"点一下没反应"）
+  // 行容器和链接都会触发点击，这里用时间戳防重复
+  const lastNav = useRef(0);
   const go = (event: React.MouseEvent) => {
     event.preventDefault();
     if (sortMode) return;
+    const now = Date.now();
+    if (now - lastNav.current < 500) return;
+    lastNav.current = now;
     if (window.location.pathname === link.to) return;
     onNavigateStart?.();
     navigate(link.to);
@@ -78,6 +83,7 @@ function NavItem({ link, appearance, dragging, active, onNavigateStart, sortMode
       className={classNames("nav-item", dragging && "is-dragging", isOver && !dragging && active && "is-drop-slot", sortMode && "is-sorting")}
       onPointerEnter={() => preloadRoute(link.to)}
       onTouchStart={() => preloadRoute(link.to)}
+      onClick={go}
       {...(sortMode ? listeners : {})}
     >
       <NavLink to={link.to} end={link.to === "/"} onClick={go} data-tone={link.tone} className={({ isActive }) => classNames("nav-link", isActive && "active")} title={sortMode ? "拖动这一项排序" : link.label} draggable={false}>
