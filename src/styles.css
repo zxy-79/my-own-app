@@ -2927,3 +2927,13 @@ button.application-status { cursor: pointer; }
 /* 排序模式下：导航项完全接管触摸，避免被页面滚动抢走（此时点空白处仍可滚动） */
 .nav-item.is-sorting { touch-action: none; }
 .nav-item.is-sorting * { touch-action: none; }
+
+/* 排序模式：禁止长按选中文字、禁止系统菜单，避免“长按变成选字” */
+.nav-item.is-sorting,
+.nav-item.is-sorting * {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.sidebar { overscroll-behavior: contain; }

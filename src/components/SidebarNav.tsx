@@ -133,6 +133,8 @@ export function SidebarNav({ appearance, onNavigateStart }: { appearance: string
   const [sortMode, setSortMode] = useState(false);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
 
+  // 只允许上下移动：避免拖动时左右乱飘
+  const restrictVertical = ({ transform }: { transform: { x: number; y: number; scaleX: number; scaleY: number } }) => ({ ...transform, x: 0 });
   const persist = (next: SidebarGroup[]) => run(() => api.saveSettings({ sidebarGroups: next }));
 
   const handleDragEnd = (event: DragEndEvent) => {
@@ -186,6 +188,8 @@ export function SidebarNav({ appearance, onNavigateStart }: { appearance: string
       <DndContext
         sensors={sensors}
         collisionDetection={closestCenter}
+        autoScroll={false}
+        modifiers={[restrictVertical]}
         onDragStart={(event) => setActiveRoute(String(event.active.id))}
         onDragEnd={handleDragEnd}
         onDragCancel={() => setActiveRoute(null)}
