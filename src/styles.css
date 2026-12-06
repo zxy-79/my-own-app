@@ -2898,3 +2898,28 @@ button.application-status { cursor: pointer; }
   }
   @keyframes toast-in-top { from { opacity: 0; transform: translate(-50%, -8px); } }
 }
+
+/* 侧栏排序模式 */
+.sidebar-sort-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 6px 8px;
+}
+.sidebar-sort-hint { font-size: 10px; color: var(--text-faint); letter-spacing: .06em; }
+.sidebar-sort-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface-sheet);
+  color: var(--text-soft);
+  font-size: 10.5px;
+}
+.sidebar-sort-btn.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.nav-item.is-sorting { cursor: grab; outline: 1px dashed var(--border-strong); outline-offset: -1px; }
+.nav-item.is-sorting .nav-link { cursor: grab; }
+.nav-item.is-dragging { outline: none; border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 8px 20px rgba(47, 125, 140, .18); }

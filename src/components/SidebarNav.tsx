@@ -1,7 +1,7 @@
-import { startTransition, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { DndContext, PointerSensor, closestCenter, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
-import { DotsSixVertical, PencilSimple, Plus, X } from "@phosphor-icons/react";
+import { ArrowsDownUp, Check, PencilSimple, Plus, X } from "@phosphor-icons/react";
 import { api } from "../api";
 import { useWorkspace } from "../WorkspaceContext";
 import { classNames } from "../utils";
@@ -58,28 +58,29 @@ export function normalizeSidebar(raw: unknown): SidebarGroup[] {
   return base;
 }
 
-function NavItem({ link, appearance, dragging, active, onNavigateStart }: { link: SidebarLink; appearance: string; dragging: boolean; active: boolean; onNavigateStart?: () => void }) {
-  const { listeners, setNodeRef, transform } = useDraggable({ id: link.to });
+function NavItem({ link, appearance, dragging, active, onNavigateStart, sortMode }: { link: SidebarLink; appearance: string; dragging: boolean; active: boolean; onNavigateStart?: () => void; sortMode: boolean }) {
+  const { listeners, setNodeRef, transform } = useDraggable({ id: link.to, disabled: !sortMode });
   const { setNodeRef: setDropRef, isOver } = useDroppable({ id: `slot:${link.to}` });
   const navigate = useNavigate();
   const style = transform ? { transform: `translate3d(0, ${transform.y}px, 0)`, zIndex: 40 } : undefined;
-  // 唯一的跳转入口：立刻收抽屉 + 用 transition 切页（旧页保持到新页就绪）
+  // 唯一的跳转入口：先收抽屉，再立刻跳转（不等页面准备好，避免"点一下没反应"）
   const go = (event: React.MouseEvent) => {
     event.preventDefault();
+    if (sortMode) return;
     if (window.location.pathname === link.to) return;
     onNavigateStart?.();
-    startTransition(() => navigate(link.to));
+    navigate(link.to);
   };
   return (
     <div
       ref={(node) => { setNodeRef(node); setDropRef(node); }}
       style={style}
-      className={classNames("nav-item", dragging && "is-dragging", isOver && !dragging && active && "is-drop-slot")}
+      className={classNames("nav-item", dragging && "is-dragging", isOver && !dragging && active && "is-drop-slot", sortMode && "is-sorting")}
       onPointerEnter={() => preloadRoute(link.to)}
       onTouchStart={() => preloadRoute(link.to)}
+      {...(sortMode ? listeners : {})}
     >
-      <button type="button" className="nav-drag-handle" aria-label={`拖动 ${link.label}`} title="按住拖动排序" {...listeners}><DotsSixVertical size={13} weight="bold" /></button>
-      <NavLink to={link.to} end={link.to === "/"} onClick={go} data-tone={link.tone} className={({ isActive }) => classNames("nav-link", isActive && "active")} title={`${link.label}（拖左侧手柄可排序）`} draggable={false}>
+      <NavLink to={link.to} end={link.to === "/"} onClick={go} data-tone={link.tone} className={({ isActive }) => classNames("nav-link", isActive && "active")} title={sortMode ? "拖动这一项排序" : link.label} draggable={false}>
         {appearance === "neo" ? <span className="neo-nav-emblem" data-module={link.module} aria-hidden="true" /> : <ModuleArtwork module={link.module} />}
         <span>{link.label}</span>
       </NavLink>
@@ -87,13 +88,14 @@ function NavItem({ link, appearance, dragging, active, onNavigateStart }: { link
   );
 }
 
-function SidebarGroupView({ group, appearance, activeRoute, onRename, onDelete, onNavigateStart }: {
+function SidebarGroupView({ group, appearance, activeRoute, onRename, onDelete, onNavigateStart, sortMode }: {
   group: SidebarGroup;
   appearance: string;
   activeRoute: string | null;
   onRename: () => void;
   onDelete: () => void;
   onNavigateStart?: () => void;
+  sortMode: boolean;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: `group:${group.id}` });
   return (
@@ -108,7 +110,7 @@ function SidebarGroupView({ group, appearance, activeRoute, onRename, onDelete, 
       {group.links.map((route) => {
         const link = LINK_META[route];
         if (!link) return null;
-        return <NavItem key={route} link={link} appearance={appearance} dragging={activeRoute === route} active={activeRoute !== null} onNavigateStart={onNavigateStart} />;
+        return <NavItem key={route} link={link} appearance={appearance} dragging={activeRoute === route} active={activeRoute !== null} onNavigateStart={onNavigateStart} sortMode={sortMode} />;
       })}
       {group.links.length === 0 ? <span className="nav-empty-hint">把模块拖到这里</span> : null}
     </div>
@@ -121,8 +123,9 @@ export function SidebarNav({ appearance, onNavigateStart }: { appearance: string
   const [activeRoute, setActiveRoute] = useState<string | null>(null);
   const [dialog, setDialog] = useState<{ mode: "new" | "rename"; id?: string; label: string } | null>(null);
   const [deleting, setDeleting] = useState<SidebarGroup | null>(null);
-  // 长按 250ms 才开始拖动：普通上下滑动仍然是滚动，不会误触发排序
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { delay: 250, tolerance: 8 } }));
+  // 只有「排序模式」下才允许拖动：平时完全不可拖，避免误触
+  const [sortMode, setSortMode] = useState(false);
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
 
   const persist = (next: SidebarGroup[]) => run(() => api.saveSettings({ sidebarGroups: next }));
 
@@ -157,6 +160,23 @@ export function SidebarNav({ appearance, onNavigateStart }: { appearance: string
 
   return (
     <nav aria-label="主导航">
+      <div className="sidebar-sort-bar">
+        {sortMode ? (
+          <>
+            <span className="sidebar-sort-hint">拖动调整顺序，可拖到其他分组</span>
+            <button type="button" className="sidebar-sort-btn on" onClick={() => { setSortMode(false); setActiveRoute(null); }}>
+              <Check size={13} weight="bold" />完成
+            </button>
+          </>
+        ) : (
+          <>
+            <span className="sidebar-sort-hint">导航</span>
+            <button type="button" className="sidebar-sort-btn" onClick={() => setSortMode(true)} title="进入排序模式">
+              <ArrowsDownUp size={13} weight="bold" />排序
+            </button>
+          </>
+        )}
+      </div>
       <DndContext
         sensors={sensors}
         collisionDetection={closestCenter}
@@ -173,6 +193,7 @@ export function SidebarNav({ appearance, onNavigateStart }: { appearance: string
             onRename={() => setDialog({ mode: "rename", id: group.id, label: group.label })}
             onDelete={() => setDeleting(group)}
             onNavigateStart={onNavigateStart}
+            sortMode={sortMode}
           />
         ))}
       </DndContext>
