@@ -2811,9 +2811,7 @@ button.application-status { cursor: pointer; }
 }
 .dev-log-pager-head button:disabled { opacity: .35; }
 .dev-log-pager-body {
-  max-height: 52dvh;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  /* 手机端日志只有一层滚动：内容多长就撑多长，不再内滚，避免滚到底页面不动 */
   display: grid;
   gap: 10px;
   align-content: start;
