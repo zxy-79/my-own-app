@@ -68,7 +68,7 @@ export const collectionDefinitions = {
     title: "name",
     module: "development",
     required: ["name"],
-    fields: ["name", "description", "status", "local_path", "repository_url", "document_url", "archived_at"],
+    fields: ["name", "description", "status", "priority", "local_path", "repository_url", "document_url", "archived_at"],
     search: ["name", "description"],
   },
   devMilestones: {

@@ -8,10 +8,14 @@ import { Badge, Button, EmptyState, EntityForm, Modal, PageHeader, Section, type
 import { ModuleArtwork } from "../components/ModuleArtwork";
 import { useIsMobile } from "../useIsMobile";
 
+const STATUS_RANK: Record<string, number> = { active: 0, paused: 1, not_started: 2, completed: 3 };
+const PRIORITY_RANK: Record<string, number> = { high: 0, medium: 1, low: 2 };
+
 const projectFields: FieldDefinition[] = [
   { name: "name", label: "项目名称", required: true },
   { name: "description", label: "项目说明", type: "textarea" },
-  { name: "status", label: "状态", type: "select", required: true, options: [{ value: "active", label: "进行中" }, { value: "paused", label: "暂停" }, { value: "completed", label: "已完成" }] },
+  { name: "status", label: "状态", type: "select", required: true, options: [{ value: "active", label: "进行中" }, { value: "paused", label: "暂停" }, { value: "not_started", label: "未启动" }, { value: "completed", label: "已完成" }] },
+  { name: "priority", label: "优先级", type: "select", options: [{ value: "high", label: "高" }, { value: "medium", label: "中" }, { value: "low", label: "低" }] },
   { name: "local_path", label: "本地目录", placeholder: "/Users/..." },
   { name: "repository_url", label: "代码仓库", placeholder: "https://..." },
   { name: "document_url", label: "文档链接", placeholder: "https://..." },
@@ -20,13 +24,20 @@ const projectFields: FieldDefinition[] = [
 export function DevelopmentPage() {
   const { data, run } = useWorkspace();
   const [params, setParams] = useSearchParams();
-  const [projectId, setProjectId] = useState<string | null>(data.devProjects[0]?.id ?? null);
+  const [projectId, setProjectId] = useState<string | null>((data.devProjects.find((item) => item.status === "active") ?? data.devProjects[0])?.id ?? null);
   const [dialog, setDialog] = useState<{ type: string; item?: Record<string, any> } | null>(null);
   const [filter, setFilter] = useState("open");
-  useEffect(() => { if (!projectId && data.devProjects[0]) setProjectId(data.devProjects[0].id); }, [data.devProjects, projectId]);
+  useEffect(() => { if (projectId) return; const first = data.devProjects.find((item) => item.status === "active") ?? data.devProjects[0]; if (first) setProjectId(first.id); }, [data.devProjects, projectId]);
   useEffect(() => { const value = params.get("new"); if (value) setDialog({ type: value === "work-item" ? "work" : "project" }); }, [params]);
   const close = () => { setDialog(null); setParams({}); };
-  const project = data.devProjects.find((item) => item.id === projectId);
+  // 项目排序：进行中 → 暂停 → 未启动 → 已完成；同状态内 高 → 中 → 低
+  const sortedProjects = useMemo(() => [...data.devProjects].sort((a, b) => {
+    const byStatus = (STATUS_RANK[String(a.status)] ?? 2) - (STATUS_RANK[String(b.status)] ?? 2);
+    if (byStatus) return byStatus;
+    const byPriority = (PRIORITY_RANK[String(a.priority ?? "medium")] ?? 1) - (PRIORITY_RANK[String(b.priority ?? "medium")] ?? 1);
+    if (byPriority) return byPriority;
+    return String(a.name).localeCompare(String(b.name));
+  }), [data.devProjects]);  const project = data.devProjects.find((item) => item.id === projectId);
   const milestones = data.devMilestones.filter((item) => item.project_id === projectId);
   const workItems = useMemo(() => data.devWorkItems.filter((item) => item.project_id === projectId && (filter === "all" || (filter === "open" ? item.status !== "done" : item.item_type === filter))), [data.devWorkItems, filter, projectId]);
   // 只保留有内容的日志，同一天多条时取最后更新的那条
@@ -106,7 +117,7 @@ export function DevelopmentPage() {
     <div>
       <PageHeader icon={<ModuleArtwork module="development" />} eyebrow="项目与技术记录" title="开发工作" description="项目、里程碑、功能、Bug 和开发日志各归其位。" actions={<><Button variant="secondary" onClick={() => setDialog({ type: "project" })}><Plus size={17} />新建项目</Button>{project ? <Button onClick={() => setDialog({ type: "work" })}><Plus size={17} />添加工作项</Button> : null}</>} />
       {data.devProjects.length === 0 ? <EmptyState title="还没有开发项目" description="建立项目后再添加里程碑、工作项和日志。" action={<Button onClick={() => setDialog({ type: "project" })}>建立第一个项目</Button>} /> : <div className="workspace-split">
-        <aside className="project-rail"><span className="rail-label">项目</span>{data.devProjects.map((item) => <button key={item.id} className={projectId === item.id ? "active" : ""} onClick={() => setProjectId(item.id)}><div><strong>{item.name}</strong><small>{item.description || "没有项目说明"}</small></div><Badge tone={item.status === "active" ? "success" : "neutral"}>{item.status === "active" ? "进行中" : item.status === "completed" ? "已完成" : "暂停"}</Badge></button>)}</aside>
+        <aside className="project-rail"><span className="rail-label">项目</span>{sortedProjects.map((item) => <button key={item.id} className={projectId === item.id ? "active" : ""} onClick={() => setProjectId(item.id)}><div><strong>{item.name}</strong><small>{item.description || "没有项目说明"}</small></div><div className="project-tags">{item.priority === "high" ? <span className="project-priority high">高</span> : item.priority === "low" ? <span className="project-priority low">低</span> : <span className="project-priority">中</span>}<Badge tone={item.status === "active" ? "success" : "neutral"}>{item.status === "active" ? "进行中" : item.status === "completed" ? "已完成" : item.status === "not_started" ? "未启动" : "暂停"}</Badge></div></button>)}</aside>
         <div className="workspace-detail">
           {project ? <>
             <div className="detail-hero"><div><span className="eyebrow">当前项目</span><h2>{project.name}</h2><p>{project.description || "尚未填写项目说明。"}</p></div><div className="detail-actions">{project.local_path ? <Button variant="secondary" size="sm" onClick={() => void api.openPath(project.local_path)}><FolderOpen size={16} />打开目录</Button> : null}{project.repository_url ? <a className="button button-secondary button-sm" href={project.repository_url} target="_blank" rel="noreferrer"><GitBranch size={16} />代码仓库</a> : null}<Button variant="ghost" size="sm" onClick={() => setDialog({ type: "project", item: project })}>编辑</Button></div></div>
@@ -116,7 +127,7 @@ export function DevelopmentPage() {
               action={<Button variant="secondary" size="sm" onClick={() => openLog(today)}><Notebook size={15} />写日志</Button>}
             >
               {isMobile ? (
-                <div className="dev-log-pager" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+                <div className="dev-log-pager" data-no-drawer-swipe onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
                   <div className="dev-log-pager-head">
                     <button type="button" onClick={() => logAt(-1)} disabled={logIndex === 0} aria-label="更新的日志">‹</button>
                     <span>{logDate === today ? `今天 · ${dayLabel(today)}` : dayLabel(logDate)}</span>

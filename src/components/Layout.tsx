@@ -107,22 +107,30 @@ export function AppLayout() {
   // 手机上点完导航就自动收起抽屉。
   useEffect(() => { setMobileNavOpen(false); }, [location.pathname]);
 
-  // 手机上从屏幕左边缘往右划，拉出侧栏（浏览器里该手势会被“返回”占用，主屏幕打开时最好用）
+  // 主屏 App（standalone）内：屏幕任意位置向右滑拉出侧栏。
+  // 浏览器里有"返回"手势抢同一动作，所以只在主屏 App 里启用。
   useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    const standalone = window.matchMedia("(display-mode: standalone)").matches
+      || (window.navigator as unknown as { standalone?: boolean }).standalone === true;
+    if (!standalone) return;
     let startX = 0;
     let startY = 0;
     let armed = false;
     const onStart = (event: TouchEvent) => {
-      if (!window.matchMedia("(max-width: 760px)").matches) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("[data-no-drawer-swipe]")) return;
       const touch = event.touches[0];
-      armed = touch.clientX <= 24;
       startX = touch.clientX;
       startY = touch.clientY;
+      armed = true;
     };
     const onMove = (event: TouchEvent) => {
       if (!armed) return;
       const touch = event.touches[0];
-      if (touch.clientX - startX > 60 && Math.abs(touch.clientY - startY) < 50) {
+      const dx = touch.clientX - startX;
+      const dy = touch.clientY - startY;
+      if (dx > 70 && Math.abs(dy) < 50) {
         armed = false;
         setMobileNavOpen(true);
       }

@@ -2937,3 +2937,16 @@ button.application-status { cursor: pointer; }
   -webkit-tap-highlight-color: transparent;
 }
 .sidebar { overscroll-behavior: contain; }
+
+/* 开发工作：项目列表的优先级与状态标签 */
+.project-tags { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
+.project-priority {
+  font-size: 9.5px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--text-soft);
+  background: var(--surface-sheet);
+}
+.project-priority.high { color: #ad6257; border-color: rgba(173, 98, 87, .4); background: rgba(173, 98, 87, .08); }
+.project-priority.low { color: var(--text-faint); }
