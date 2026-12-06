@@ -2724,7 +2724,7 @@ button.application-status { cursor: pointer; }
 }
 
 /* 「需要关注」两条操作：左侧空心圆=完成，右侧蓝色「待」=排进今天 */
-.attention-row {
+.attention-list > .attention-row {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -2864,7 +2864,7 @@ button.application-status { cursor: pointer; }
 @keyframes toast-in { from { opacity: 0; transform: translate(-50%, 8px); } }
 
 /* 需要关注：标题单行省略，按钮钉在行末 */
-.attention-row { flex-wrap: nowrap; }
+.attention-list > .attention-row { flex-wrap: nowrap; }
 .attention-copy strong {
   display: block;
   white-space: nowrap;

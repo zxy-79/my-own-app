@@ -7,7 +7,7 @@ export class ApiError extends Error {
 }
 
 // 请求最多等 8 秒：超时就明确报错，不让界面「卡住没反应」
-const REQUEST_TIMEOUT = 8000;
+const REQUEST_TIMEOUT = 12000;
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const controller = new AbortController();
@@ -21,7 +21,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
     });
   } catch (error) {
     const aborted = error instanceof DOMException && error.name === "AbortError";
-    const message = aborted ? "网络超时：8 秒没有响应，请检查网络后重试" : "网络异常，请稍后重试";
+    const message = aborted ? "网络超时：12 秒没有响应，请检查网络后重试" : "网络异常，请稍后重试";
     window.dispatchEvent(new CustomEvent("muzi:error", { detail: message }));
     throw new ApiError(message, 0);
   } finally {
