@@ -2830,3 +2830,61 @@ button.application-status { cursor: pointer; }
   color: var(--text);
   font-size: 12px;
 }
+
+/* 错误提示条：请求失败时明确告诉用户发生了什么 */
+.error-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: calc(var(--z-modal) + 20);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(460px, calc(100vw - 32px));
+  padding: 10px 12px 10px 14px;
+  border: 1px solid rgba(173, 98, 87, .35);
+  border-radius: var(--radius-chip);
+  background: #fff5f2;
+  color: #7d3a30;
+  font-size: 12px;
+  line-height: 1.45;
+  box-shadow: 0 12px 30px rgba(29, 43, 49, .18);
+  animation: toast-in 160ms ease both;
+}
+.error-toast button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 16px;
+  line-height: 1;
+  padding: 0 2px;
+  opacity: .7;
+}
+@keyframes toast-in { from { opacity: 0; transform: translate(-50%, 8px); } }
+
+/* 需要关注：标题单行省略，按钮钉在行末 */
+.attention-row { flex-wrap: nowrap; }
+.attention-copy strong {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.attention-copy small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.attention-schedule { margin-left: auto; }
+
+/* 知识库就地新建：右侧保存按钮，失焦也会保存 */
+.kb-create { display: flex; align-items: center; gap: 6px; }
+.kb-create input { flex: 1; min-width: 0; }
+.kb-create-save {
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
+}

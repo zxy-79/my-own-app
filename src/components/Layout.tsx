@@ -54,6 +54,7 @@ export function AppLayout() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
   const [exitState, setExitState] = useState<"idle" | "saving" | "done" | "error">("idle");
+  const [toast, setToast] = useState<string | null>(null);
   const system = useQuery({ queryKey: ["system"], queryFn: api.systemStatus, staleTime: 30_000 });
   const currentPage = routeMeta[location.pathname] ?? routeMeta["/"];
   const appearance = normalizeAppearance(data.settings.appearance);
@@ -88,6 +89,20 @@ export function AppLayout() {
     return () => document.removeEventListener("keydown", handler);
   }, []);
 
+  // 请求失败时给一句明确的话，不再「点了没反应」
+  useEffect(() => {
+    const onError = (event: Event) => {
+      const detail = (event as CustomEvent<string>).detail;
+      setToast(detail || "操作失败，请重试");
+    };
+    window.addEventListener("muzi:error", onError);
+    return () => window.removeEventListener("muzi:error", onError);
+  }, []);
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(null), 6000);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
   // 手机上点完导航就自动收起抽屉。
   useEffect(() => { setMobileNavOpen(false); }, [location.pathname]);
 

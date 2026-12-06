@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BookOpen, CaretDown, CaretRight, CheckSquare, Eye, FileText, FolderSimple, MagnifyingGlass, PencilSimple, Plus, Trash, X } from "@phosphor-icons/react";
+import { BookOpen, CaretDown, CaretRight, Check, CheckSquare, Eye, FileText, FolderSimple, MagnifyingGlass, PencilSimple, Plus, Trash, X } from "@phosphor-icons/react";
 import { api } from "../api";
 import { useWorkspace } from "../WorkspaceContext";
 import { classNames, formatDate } from "../utils";
@@ -124,9 +124,13 @@ export function KnowledgePage() {
     return () => { if (saveTimer.current) window.clearTimeout(saveTimer.current); };
   }, [draft, noteId, run]);
 
+  const submittingRef = useRef(false);
   const submitCreate = async () => {
     const name = createValue.trim();
-    if (!creating || !name) return;
+    if (!name) { setCreating(null); setCreateValue(""); return; }
+    if (!creating || submittingRef.current) return;
+    submittingRef.current = true;
+    try {
     const target = creating;
     setCreating(null);
     setCreateValue("");
@@ -142,6 +146,9 @@ export function KnowledgePage() {
       const created = await run(() => api.create("knowledgeNotes", { base_id: target.baseId, group_id: target.groupId, title: name, content: "", tags: "", priority: "medium", sort_order: notesOf(target.groupId).length }));
       setNoteId(created.id);
       void run(() => api.saveSettings({ knowledgeLastNoteId: created.id })).catch(() => undefined);
+    }
+    } finally {
+      submittingRef.current = false;
     }
   };
 
@@ -185,9 +192,12 @@ export function KnowledgePage() {
           if (event.key === "Escape") { setCreating(null); setCreateValue(""); }
           if (event.key === "Enter") void submitCreate();
         }}
-        onBlur={() => { if (!createValue.trim()) setCreating(null); }}
+        onBlur={() => { void submitCreate(); }}
         data-target={target.kind}
       />
+      <button type="button" className="kb-create-save" title="保存" aria-label="保存" onMouseDown={(event) => event.preventDefault()} onClick={() => void submitCreate()}>
+        <Check size={14} weight="bold" />
+      </button>
     </div>
   );
 

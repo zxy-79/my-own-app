@@ -6,11 +6,27 @@ export class ApiError extends Error {
   }
 }
 
+// 请求最多等 8 秒：超时就明确报错，不让界面「卡住没反应」
+const REQUEST_TIMEOUT = 8000;
+
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url, {
-    ...init,
-    headers: init?.body ? { "Content-Type": "application/json", ...init.headers } : init?.headers,
-  });
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT);
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      ...init,
+      signal: init?.signal ?? controller.signal,
+      headers: init?.body ? { "Content-Type": "application/json", ...init.headers } : init?.headers,
+    });
+  } catch (error) {
+    const aborted = error instanceof DOMException && error.name === "AbortError";
+    const message = aborted ? "网络超时：8 秒没有响应，请检查网络后重试" : "网络异常，请稍后重试";
+    window.dispatchEvent(new CustomEvent("muzi:error", { detail: message }));
+    throw new ApiError(message, 0);
+  } finally {
+    window.clearTimeout(timer);
+  }
   if (!response.ok) {
     // 会话过期或未登录时，通知上层回到登录页
     if (response.status === 401) window.dispatchEvent(new Event("muzi:unauthorized"));
