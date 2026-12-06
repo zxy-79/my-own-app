@@ -114,12 +114,23 @@ export function AppLayout() {
     const standalone = window.matchMedia("(display-mode: standalone)").matches
       || (window.navigator as unknown as { standalone?: boolean }).standalone === true;
     if (!standalone) return;
+    // 手指落点是否在「能左右滚动」的区域里（日历、日志翻页等）
+    const insideHorizontalScroller = (node: HTMLElement | null): boolean => {
+      let element: HTMLElement | null = node;
+      while (element && element !== document.body) {
+        const style = window.getComputedStyle(element);
+        if (/(auto|scroll)/.test(style.overflowX) && element.scrollWidth > element.clientWidth + 4) return true;
+        element = element.parentElement;
+      }
+      return false;
+    };
     let startX = 0;
     let startY = 0;
     let armed = false;
     const onStart = (event: TouchEvent) => {
       const target = event.target as HTMLElement | null;
       if (target?.closest("[data-no-drawer-swipe]")) return;
+      if (insideHorizontalScroller(target)) return;
       const touch = event.touches[0];
       startX = touch.clientX;
       startY = touch.clientY;
