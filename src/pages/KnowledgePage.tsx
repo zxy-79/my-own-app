@@ -5,6 +5,7 @@ import { useWorkspace } from "../WorkspaceContext";
 import { classNames, formatDate } from "../utils";
 import { ConfirmDialog, PageHeader } from "../components/ui";
 import { useIsMobile } from "../useIsMobile";
+import { renderMarkdown } from "../lib/markdown";
 import type { CollectionName, Entity } from "../types";
 
 const PRIORITIES = [
@@ -17,32 +18,6 @@ const priorityRank = (value: string) => (value === "high" ? 0 : value === "low" 
 const text = (value: unknown) => String(value ?? "");
 
 /** 极简 Markdown 渲染：标题、列表、代码块、行内代码、加粗、链接。 */
-function renderMarkdown(source: string): string {
-  const escape = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  return escape(source).split(/```/).map((block, index) => {
-    if (index % 2 === 1) return `<pre class="kb-code"><code>${block.replace(/^\n/, "")}</code></pre>`;
-    return block.split(/\n{2,}/).map((paragraph) => {
-      const lines = paragraph.split("\n").filter((line) => line.trim().length > 0);
-      if (!lines.length) return "";
-      if (lines.every((line) => /^[-*]\s+/.test(line))) {
-        return `<ul>${lines.map((line) => `<li>${inline(line.replace(/^[-*]\s+/, ""))}</li>`).join("")}</ul>`;
-      }
-      const heading = lines[0].match(/^(#{1,3})\s+(.*)$/);
-      if (heading && lines.length === 1) {
-        const level = heading[1].length;
-        return `<h${level + 1}>${inline(heading[2])}</h${level + 1}>`;
-      }
-      return `<p>${lines.map(inline).join("<br/>")}</p>`;
-    }).join("");
-  }).join("");
-}
-
-function inline(value: string): string {
-  return value
-    .replace(/`([^`]+)`/g, '<code class="kb-inline-code">$1</code>')
-    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
-    .replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer">$1</a>');
-}
 
 type CreateTarget = { kind: "base" } | { kind: "group"; baseId: string } | { kind: "note"; baseId: string; groupId: string };
 
@@ -67,7 +42,17 @@ export function KnowledgePage() {
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [preview, setPreview] = useState(false);
+  const [previewHtml, setPreviewHtml] = useState("");
   const [draft, setDraft] = useState<{ title: string; content: string; tags: string; priority: string } | null>(null);
+  // 预览时才渲染（含公式），公式渲染库会在这里按需加载
+  useEffect(() => {
+    if (!preview || !draft) return;
+    let alive = true;
+    void renderMarkdown(draft.content)
+      .then((html) => { if (alive) setPreviewHtml(html); })
+      .catch(() => { if (alive) setPreviewHtml(""); });
+    return () => { alive = false; };
+  }, [preview, draft]);
 
   const currentNote = notes.find((note) => note.id === noteId) ?? null;
   const currentGroupName = currentNote
@@ -337,7 +322,7 @@ export function KnowledgePage() {
                 </div>
               </header>
               {preview
-                ? <div className="kb-preview" dangerouslySetInnerHTML={{ __html: renderMarkdown(draft.content) }} />
+                ? <div className="kb-preview" dangerouslySetInnerHTML={{ __html: previewHtml }} />
                 : <textarea className="kb-content" value={draft.content} onChange={(event) => setDraft({ ...draft, content: event.target.value })} placeholder={"写点什么…\n支持 Markdown：# 标题、- 列表、`代码`、**加粗**"} />}
               <footer className="kb-editor-foot">
                 <span>创建于 {formatDate(text(currentNote.created_at))}</span>

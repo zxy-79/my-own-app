@@ -2948,3 +2948,15 @@ button.application-status { cursor: pointer; }
 }
 .project-priority.high { color: #ad6257; border-color: rgba(173, 98, 87, .4); background: rgba(173, 98, 87, .08); }
 .project-priority.low { color: var(--text-faint); }
+
+/* 知识库公式：行内保持基线，块级单独居中 */
+.kb-preview .katex { font-size: 1.02em; }
+.kb-preview .kb-math-block {
+  display: block;
+  text-align: center;
+  margin: 12px 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.kb-preview .kb-math-block .katex-display { margin: 0; }
+.kb-preview .kb-math-error { color: var(--danger, #ad6257); }
