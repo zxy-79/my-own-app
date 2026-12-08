@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BookOpen, CaretDown, CaretRight, Check, CheckSquare, Eye, FileText, FolderSimple, MagnifyingGlass, PencilSimple, Plus, Trash, X } from "@phosphor-icons/react";
+import { BookOpen, CaretDown, CaretRight, Check, CheckSquare, Eye, FileText, FolderSimple, Image as ImageIcon, MagnifyingGlass, PencilSimple, Plus, Trash, X } from "@phosphor-icons/react";
 import { api } from "../api";
 import { useWorkspace } from "../WorkspaceContext";
 import { classNames, formatDate } from "../utils";
 import { ConfirmDialog, PageHeader } from "../components/ui";
 import { useIsMobile } from "../useIsMobile";
 import { renderMarkdown } from "../lib/markdown";
+import { compressImageFile } from "../lib/imageCompress";
 import type { CollectionName, Entity } from "../types";
 
 const PRIORITIES = [
@@ -43,7 +44,41 @@ export function KnowledgePage() {
   const [selected, setSelected] = useState<string[]>([]);
   const [preview, setPreview] = useState(false);
   const [previewHtml, setPreviewHtml] = useState("");
+  const [uploading, setUploading] = useState(0);
+  const [lightbox, setLightbox] = useState<string | null>(null);
+  const contentRef = useRef<HTMLTextAreaElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [draft, setDraft] = useState<{ title: string; content: string; tags: string; priority: string } | null>(null);
+
+  // 把图片地址插到光标位置；没有光标就追加到末尾
+  const insertImageMarkdown = (url: string) => {
+    setDraft((current) => {
+      if (!current) return current;
+      const textarea = contentRef.current;
+      const start = textarea?.selectionStart ?? current.content.length;
+      const end = textarea?.selectionEnd ?? current.content.length;
+      const snippet = `\n![](${url})\n`;
+      return { ...current, content: current.content.slice(0, start) + snippet + current.content.slice(end) };
+    });
+  };
+
+  const uploadImages = async (files: File[]) => {
+    const images = files.filter((file) => file.type.startsWith("image/"));
+    if (!images.length) return;
+    setUploading(images.length);
+    try {
+      for (const file of images) {
+        const data = await compressImageFile(file);
+        const { url } = await api.uploadImage(data);
+        insertImageMarkdown(url);
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "图片上传失败，请重试";
+      window.dispatchEvent(new CustomEvent("muzi:error", { detail: message }));
+    } finally {
+      setUploading(0);
+    }
+  };
   // 预览时才渲染（含公式），公式渲染库会在这里按需加载
   useEffect(() => {
     if (!preview || !draft) return;
@@ -317,18 +352,59 @@ export function KnowledgePage() {
                     {PRIORITIES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
                   </select>
                   <input className="kb-tags" value={draft.tags} onChange={(event) => setDraft({ ...draft, tags: event.target.value })} placeholder="标签，用逗号分隔" />
+                  <button type="button" className="kb-image-button" title="插入图片（也可以直接粘贴或拖进来）" onClick={() => fileInputRef.current?.click()} disabled={uploading > 0}><ImageIcon size={13} />{uploading > 0 ? "上传中…" : "图片"}</button>
                   <button type="button" className={classNames("kb-preview-toggle", preview && "is-on")} onClick={() => setPreview(!preview)}><Eye size={13} />{preview ? "编辑" : "预览"}</button>
                   <button type="button" title="删除这篇" onClick={() => askDelete("knowledgeNotes", currentNote.id, draft.title)}><Trash size={13} /></button>
                 </div>
               </header>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                multiple
+                className="kb-file-input"
+                onChange={(event) => { void uploadImages([...(event.target.files ?? [])]); event.target.value = ""; }}
+              />
               {preview
-                ? <div className="kb-preview" dangerouslySetInnerHTML={{ __html: previewHtml }} />
-                : <textarea className="kb-content" value={draft.content} onChange={(event) => setDraft({ ...draft, content: event.target.value })} placeholder={"写点什么…\n支持 Markdown：# 标题、- 列表、`代码`、**加粗**"} />}
+                ? <div
+                    className="kb-preview"
+                    onClick={(event) => {
+                      const target = event.target as HTMLElement;
+                      if (target.tagName === "IMG") setLightbox(target.getAttribute("src"));
+                    }}
+                    dangerouslySetInnerHTML={{ __html: previewHtml }}
+                  />
+                : <textarea
+                    ref={contentRef}
+                    className="kb-content"
+                    value={draft.content}
+                    onChange={(event) => setDraft({ ...draft, content: event.target.value })}
+                    onPaste={(event) => {
+                      const files = [...event.clipboardData.files];
+                      if (!files.length) return;
+                      event.preventDefault();
+                      void uploadImages(files);
+                    }}
+                    onDragOver={(event) => { if (event.dataTransfer.types.includes("Files")) event.preventDefault(); }}
+                    onDrop={(event) => {
+                      const files = [...event.dataTransfer.files];
+                      if (!files.length) return;
+                      event.preventDefault();
+                      void uploadImages(files);
+                    }}
+                    placeholder={"写点什么…\n支持 Markdown：# 标题、- 列表、`代码`、**加粗**\n图片：直接粘贴截图，或把图片文件拖进来"}
+                  />}
               <footer className="kb-editor-foot">
                 <span>创建于 {formatDate(text(currentNote.created_at))}</span>
                 <span>更新于 {formatDate(text(currentNote.updated_at))}</span>
                 <span className="kb-saved">自动保存</span>
               </footer>
+              {lightbox ? (
+                <div className="kb-lightbox" role="presentation" onClick={() => setLightbox(null)}>
+                  <img src={lightbox} alt="图片预览" />
+                  <button type="button" aria-label="关闭" onClick={() => setLightbox(null)}><X size={20} /></button>
+                </div>
+              ) : null}
             </>
           ) : (
             <div className="kb-idle-hint">

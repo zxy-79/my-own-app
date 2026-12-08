@@ -4,6 +4,7 @@ import compress from "@fastify/compress";
 import fs from "node:fs";
 import path from "node:path";
 import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { getAppPaths, type AppPaths } from "./config.js";
 import { DatabaseManager } from "./database.js";
@@ -609,6 +610,52 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     return reply.send(fs.createReadStream(file));
   });
 
+  // 图片：前端压缩后以 dataURL 上传，这里落盘并提供读取（和数据库同一个数据目录，方便一起备份）
+  const uploadsDir = path.join(paths.root, "uploads");
+  const imageTypes: Record<string, string> = { jpg: "image/jpeg", png: "image/png", gif: "image/gif", webp: "image/webp" };
+  const detectImageType = (buffer: Buffer): string | null => {
+    if (buffer.length < 12) return null;
+    if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) return "jpg";
+    if (buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47) return "png";
+    if (buffer.subarray(0, 4).toString("ascii") === "GIF8") return "gif";
+    if (buffer.subarray(0, 4).toString("ascii") === "RIFF" && buffer.subarray(8, 12).toString("ascii") === "WEBP") return "webp";
+    return null;
+  };
+
+  app.post("/api/uploads", { bodyLimit: 8 * 1024 * 1024 }, async (request, reply) => {
+    const body = (request.body ?? {}) as { data?: string };
+    const data = String(body.data ?? "");
+    const base64 = data.includes(",") ? data.slice(data.indexOf(",") + 1) : data;
+    const buffer = Buffer.from(base64, "base64");
+    if (!buffer.length) return reply.code(400).send({ error: { code: "EMPTY_UPLOAD", message: "没有收到图片内容" } });
+    if (buffer.length > 5 * 1024 * 1024) {
+      return reply.code(413).send({ error: { code: "IMAGE_TOO_LARGE", message: "图片超过 5MB，请压缩后再传" } });
+    }
+    const type = detectImageType(buffer);
+    if (!type) {
+      return reply.code(415).send({ error: { code: "UNSUPPORTED_IMAGE", message: "只支持 jpg / png / webp / gif 图片" } });
+    }
+    const now = new Date();
+    const folder = `${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, "0")}`;
+    const dir = path.join(uploadsDir, folder);
+    fs.mkdirSync(dir, { recursive: true });
+    const name = `${randomUUID()}.${type}`;
+    fs.writeFileSync(path.join(dir, name), buffer);
+    return { data: { url: `/api/uploads/${folder}/${name}`, bytes: buffer.length } };
+  });
+
+  app.get("/api/uploads/*", async (request, reply) => {
+    const wildcard = (request.params as Record<string, string>)["*"] ?? "";
+    if (!wildcard || wildcard.includes("..")) {
+      return reply.code(404).send({ error: { code: "NOT_FOUND", message: "图片不存在" } });
+    }
+    const file = path.join(uploadsDir, wildcard);
+    if (!fs.existsSync(file)) return reply.code(404).send({ error: { code: "NOT_FOUND", message: "图片不存在" } });
+    const ext = path.extname(file).slice(1).toLowerCase();
+    reply.header("content-type", imageTypes[ext] ?? "application/octet-stream");
+    reply.header("cache-control", "private, max-age=31536000, immutable");
+    return reply.send(fs.createReadStream(file));
+  });
   if (options.serveStatic ?? process.env.NODE_ENV === "production") {
     const root = path.resolve("dist");
     await app.register(fastifyStatic, {

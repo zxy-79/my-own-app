@@ -36,13 +36,15 @@ export function extractFormulas(source: string, collector: Formula[] = []): { te
 }
 
 function escapeHtml(value: string): string {
-  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
 function inlineMarkdown(value: string): string {
   return value
     .replace(/`([^`]+)`/g, '<code class="kb-inline-code">$1</code>')
     .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    // 图片要放在链接之前，否则 ![alt](url) 会先被链接规则吃掉
+    .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, '<img class="kb-image" alt="$1" src="$2" loading="lazy" />')
     .replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer">$1</a>');
 }
 
