@@ -3008,3 +3008,17 @@ button.application-status { cursor: pointer; }
   background: rgba(255, 255, 255, .16);
   color: #fff;
 }
+
+/* 笔记里的图片默认别铺满整屏：桌面限制 520px，手机按屏幕宽 */
+.kb-preview .kb-image {
+  max-width: min(100%, 520px);
+  max-height: 70vh;
+  width: auto;
+  height: auto;
+}
+@media (max-width: 760px) {
+  .kb-preview .kb-image {
+    max-width: 100%;
+    max-height: 60vh;
+  }
+}
