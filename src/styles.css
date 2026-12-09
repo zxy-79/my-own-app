@@ -3022,3 +3022,14 @@ button.application-status { cursor: pointer; }
     max-height: 60vh;
   }
 }
+
+/* 新建笔记后闪一下，方便在列表里找到（不滚动页面） */
+.kb-row-note.is-new {
+  animation: kb-note-flash 1.6s ease-out;
+  border-radius: var(--radius-chip);
+}
+@keyframes kb-note-flash {
+  0% { background: color-mix(in srgb, var(--accent) 38%, transparent); }
+  60% { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+  100% { background: transparent; }
+}

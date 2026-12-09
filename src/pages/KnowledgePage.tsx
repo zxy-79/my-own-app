@@ -44,11 +44,17 @@ export function KnowledgePage() {
   const [preview, setPreview] = useState(false);
   const [previewHtml, setPreviewHtml] = useState("");
   const [uploading, setUploading] = useState(0);
+  const [flashNoteId, setFlashNoteId] = useState<string | null>(null);
   const [lightbox, setLightbox] = useState<string | null>(null);
   const contentRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [draft, setDraft] = useState<{ title: string; content: string; tags: string; priority: string } | null>(null);
 
+  // 新建笔记后让它高亮一会儿，方便在列表里找到
+  const flashNewNote = (id: string) => {
+    setFlashNoteId(id);
+    window.setTimeout(() => setFlashNoteId((current) => (current === id ? null : current)), 1600);
+  };
   // 把图片地址插到光标位置；没有光标就追加到末尾
   const insertImageMarkdown = (url: string) => {
     setDraft((current) => {
@@ -165,6 +171,7 @@ export function KnowledgePage() {
     if (target.kind === "note") {
       const created = await run(() => api.create("knowledgeNotes", { base_id: target.baseId, group_id: target.groupId, title: name, content: "", tags: "", priority: "medium", sort_order: notesOf(target.groupId).length }));
       setNoteId(created.id);
+      flashNewNote(created.id);
       void run(() => api.saveSettings({ knowledgeLastNoteId: created.id })).catch(() => undefined);
     }
     } finally {
@@ -311,7 +318,7 @@ export function KnowledgePage() {
                                   ? <p className="kb-hint" style={{ paddingLeft: 46 }}>还没有笔记，点分组右侧的 ＋</p>
                                   : null}
                                 {groupNotes.map((note) => (
-                                  <div className={classNames("kb-row", "kb-row-note", note.id === noteId && "is-active")} key={note.id} style={{ paddingLeft: 34 }}>
+                                  <div className={classNames("kb-row", "kb-row-note", note.id === noteId && "is-active", note.id === flashNoteId && "is-new")} key={note.id} style={{ paddingLeft: 34 }}>
                                     {selecting ? <input type="checkbox" checked={selected.includes(note.id)} onChange={(event) => setSelected((list) => event.target.checked ? [...list, note.id] : list.filter((item) => item !== note.id))} /> : <FileText size={11} />}
                                     <button type="button" className="kb-row-main" onClick={() => { setNoteId(note.id); if (isMobile) setTreeOpen(false); void run(() => api.saveSettings({ knowledgeLastNoteId: note.id })).catch(() => undefined); }} onDoubleClick={() => setRenaming({ collection: "knowledgeNotes", id: note.id, value: text(note.title) })}>
                                       <span className="kb-row-name" title={text(note.title)}>{text(note.title)}</span>
