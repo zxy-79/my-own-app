@@ -15,7 +15,6 @@ const PRIORITIES = [
   { value: "low", label: "低" },
 ] as const;
 
-const priorityRank = (value: string) => (value === "high" ? 0 : value === "low" ? 2 : 1);
 const text = (value: unknown) => String(value ?? "");
 
 /** 极简 Markdown 渲染：标题、列表、代码块、行内代码、加粗、链接。 */
@@ -106,7 +105,8 @@ export function KnowledgePage() {
 
   const notesOf = (groupId: string) => notes
     .filter((note) => note.group_id === groupId)
-    .sort((a, b) => priorityRank(text(a.priority ?? "medium")) - priorityRank(text(b.priority ?? "medium")) || text(a.title).localeCompare(text(b.title)));
+    // 按创建时间排序：早建的在上面，新建的排到最下面
+    .sort((a, b) => text(a.created_at).localeCompare(text(b.created_at)));
 
   const matches = (note: Entity) => !keyword || [note.title, note.content, note.tags].some((value) => text(value).toLowerCase().includes(keyword));
 
