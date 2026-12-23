@@ -25,13 +25,14 @@ const LINK_META: Record<string, SidebarLink> = {
   "/fitness": { to: "/fitness", label: "健身计划", module: "fitness", tone: "sage" },
   "/diet": { to: "/diet", label: "饮食计划", module: "diet", tone: "apricot" },
   "/entertainment": { to: "/entertainment", label: "游戏娱乐", module: "entertainment", tone: "indigo" },
+  "/finance": { to: "/finance", label: "财务", module: "finance", tone: "amber" },
   "/settings": { to: "/settings", label: "数据与设置", module: "settings", tone: "graphite" },
 };
 
 export const DEFAULT_SIDEBAR: SidebarGroup[] = [
   { id: "g-daily", label: "日常", links: ["/", "/today", "/dayflow", "/study", "/knowledge"] },
   { id: "g-work", label: "工作", links: ["/applications", "/media", "/development", "/consulting"] },
-  { id: "g-life", label: "生活", links: ["/fitness", "/diet", "/entertainment"] },
+  { id: "g-life", label: "生活", links: ["/fitness", "/diet", "/entertainment", "/finance"] },
   { id: "g-system", label: "系统", links: ["/settings"] },
 ];
 

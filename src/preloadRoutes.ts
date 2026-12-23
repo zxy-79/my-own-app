@@ -12,6 +12,7 @@ const loaders: Record<string, () => Promise<unknown>> = {
   "/fitness": () => import("./pages/FitnessPage"),
   "/diet": () => import("./pages/DietPage"),
   "/entertainment": () => import("./pages/EntertainmentPage"),
+  "/finance": () => import("./pages/FinancePage"),
   "/settings": () => import("./pages/SettingsPage"),
 };
 

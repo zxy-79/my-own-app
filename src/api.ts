@@ -1,5 +1,24 @@
 import type { CollectionName, WorkspaceState, DashboardData, BackupRecord, Entity } from "./types";
 
+export type FinanceAccount = Entity & { balance_cents: number };
+export type FinanceDebt = Entity & { paid_cents: number; remaining_cents: number; payments: Entity[] };
+export type FinanceBootstrap = {
+  accounts: FinanceAccount[];
+  categories: Entity[];
+  debts: FinanceDebt[];
+  overview: {
+    accounts_total_cents: number;
+    receivable_cents: number;
+    payable_cents: number;
+    net_worth_cents: number;
+  };
+};
+export type FinanceMonth = {
+  month: string;
+  transactions: Entity[];
+  summary: { income_cents: number; expense_cents: number; balance_cents: number };
+};
+
 export class ApiError extends Error {
   constructor(message: string, public status: number) {
     super(message);
@@ -105,4 +124,28 @@ export const api = {
   updateBackup: (id: string, input: { label?: string; keep?: boolean }) => request<BackupRecord>(`/api/backups/${id}/metadata`, { method: "PATCH", body: JSON.stringify(input) }),
   restoreBackup: (id: string) => request<{ restored: boolean }>(`/api/backups/${id}/restore`, { method: "POST" }),
   exportAll: () => request<{ filename: string; path: string; size: number; downloadUrl: string }>("/api/export", { method: "POST" }),
+  financeBootstrap: () => request<FinanceBootstrap>("/api/finance/bootstrap"),
+  financeMonth: (month: string) => request<FinanceMonth>(`/api/finance/months/${encodeURIComponent(month)}`),
+  createFinanceTransaction: (input: Record<string, any>) =>
+    request<Entity>("/api/finance/transactions", { method: "POST", body: JSON.stringify(input) }),
+  updateFinanceTransaction: (id: string, input: Record<string, any>) =>
+    request<Entity>(`/api/finance/transactions/${id}`, { method: "PATCH", body: JSON.stringify(input) }),
+  deleteFinanceTransaction: (id: string) =>
+    request<Entity>(`/api/finance/transactions/${id}`, { method: "DELETE" }),
+  createFinanceAccount: (input: Record<string, any>) =>
+    request<Entity>("/api/finance/accounts", { method: "POST", body: JSON.stringify(input) }),
+  updateFinanceAccount: (id: string, input: Record<string, any>) =>
+    request<Entity>(`/api/finance/accounts/${id}`, { method: "PATCH", body: JSON.stringify(input) }),
+  deleteFinanceAccount: (id: string) =>
+    request<Entity>(`/api/finance/accounts/${id}`, { method: "DELETE" }),
+  createFinanceDebt: (input: Record<string, any>) =>
+    request<FinanceDebt>("/api/finance/debts", { method: "POST", body: JSON.stringify(input) }),
+  updateFinanceDebt: (id: string, input: Record<string, any>) =>
+    request<FinanceDebt>(`/api/finance/debts/${id}`, { method: "PATCH", body: JSON.stringify(input) }),
+  deleteFinanceDebt: (id: string) =>
+    request<Entity>(`/api/finance/debts/${id}`, { method: "DELETE" }),
+  createFinancePayment: (debtId: string, input: Record<string, any>) =>
+    request<Entity>(`/api/finance/debts/${debtId}/payments`, { method: "POST", body: JSON.stringify(input) }),
+  deleteFinancePayment: (id: string) =>
+    request<Entity>(`/api/finance/debt-payments/${id}`, { method: "DELETE" }),
 };

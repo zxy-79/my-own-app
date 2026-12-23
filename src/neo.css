@@ -142,6 +142,7 @@
 .neo-shell[data-module="fitness"] { --mix-a: var(--neo-leaf); --mix-b: var(--neo-orange); --mix-c: var(--neo-blue); --mix-d: var(--neo-sun); --mix-e: var(--neo-rose); }
 .neo-shell[data-module="diet"] { --mix-a: var(--neo-orange); --mix-b: var(--neo-leaf); --mix-c: var(--neo-sun); --mix-d: var(--neo-rose); --mix-e: var(--neo-teal); }
 .neo-shell[data-module="entertainment"] { --mix-a: var(--neo-blue); --mix-b: var(--neo-coral); --mix-c: var(--neo-sun); --mix-d: var(--neo-teal); --mix-e: var(--neo-rose); }
+.neo-shell[data-module="finance"] { --mix-a: var(--neo-sun); --mix-b: var(--neo-teal); --mix-c: var(--neo-coral); --mix-d: var(--neo-blue); --mix-e: var(--neo-rose); }
 .neo-shell[data-module="settings"] { --mix-a: var(--neo-stone); --mix-b: var(--neo-teal); --mix-c: var(--neo-coral); --mix-d: var(--neo-blue); --mix-e: var(--neo-sun); }
 
 .neo-shell[data-module] {
@@ -308,6 +309,7 @@
 .neo-shell .neo-nav-emblem[data-module="diet"] { --nav-emblem-x: 0%; --nav-emblem-y: 100%; }
 .neo-shell .neo-nav-emblem[data-module="entertainment"] { --nav-emblem-x: 50%; --nav-emblem-y: 100%; }
 .neo-shell .neo-nav-emblem[data-module="settings"] { --nav-emblem-x: 100%; --nav-emblem-y: 100%; }
+.neo-shell .neo-nav-emblem[data-module="finance"] { --nav-emblem-x: 100%; --nav-emblem-y: 100%; }
 .neo-shell .neo-nav-emblem[data-module="applications"] { --nav-emblem-x: 50%; --nav-emblem-y: 50%; }
 .neo-shell .neo-nav-emblem[data-module="study"] { --nav-emblem-x: 0%; --nav-emblem-y: 50%; }
 .neo-shell .nav-link[href="/"] { --link-accent: var(--neo-coral); }
@@ -474,6 +476,7 @@
 .neo-shell[data-module="fitness"] { --module-stamp: "05 / TRAIN"; --emblem-x: 100%; --emblem-y: 50%; }
 .neo-shell[data-module="diet"] { --module-stamp: "06 / FUEL"; --emblem-x: 0%; --emblem-y: 100%; }
 .neo-shell[data-module="entertainment"] { --module-stamp: "07 / PLAY"; --emblem-x: 50%; --emblem-y: 100%; }
+.neo-shell[data-module="finance"] { --module-stamp: "07b / LEDGER"; --emblem-x: 100%; --emblem-y: 100%; }
 .neo-shell[data-module="settings"] { --module-stamp: "08 / SYSTEM"; --emblem-x: 100%; --emblem-y: 100%; }
 .neo-shell .page-header > div:first-child { display: block; min-width: 0; }
 .neo-shell .page-heading-copy { display: block; min-width: 0; }

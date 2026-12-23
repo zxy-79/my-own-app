@@ -126,7 +126,7 @@ export class BackupManager {
 
   async exportAll(): Promise<{ filename: string; path: string; size: number }> {
     const zip = new JSZip();
-    const state = this.store.state();
+    const state = this.store.state(true);
     const manifest = {
       exportedAt: new Date().toISOString(),
       app: "MuziWorkspace",

@@ -26,6 +26,8 @@ const collectionRoutes: Record<string, string> = {
   consultingTimeEntries: "/consulting", workoutTemplates: "/fitness", workouts: "/fitness", bodyMetrics: "/fitness",
   nutritionTargets: "/diet", foods: "/diet", meals: "/diet", mealItems: "/diet", entertainmentItems: "/entertainment",
   playSessions: "/entertainment", quickMemos: "/", knowledgeBases: "/knowledge", knowledgeGroups: "/knowledge", knowledgeNotes: "/knowledge",
+  financeAccounts: "/finance", financeCategories: "/finance", financeTransactions: "/finance", financeDebts: "/finance",
+  financeDebtPayments: "/finance", financeBudgets: "/finance", financeRecurring: "/finance",
 };
 
 const routeMeta: Record<string, { label: string; module: ModuleArtworkName; tone: string; index: string }> = {
@@ -41,6 +43,7 @@ const routeMeta: Record<string, { label: string; module: ModuleArtworkName; tone
   "/fitness": { label: "健身计划", module: "fitness", tone: "sage", index: "08" },
   "/diet": { label: "饮食计划", module: "diet", tone: "apricot", index: "09" },
   "/entertainment": { label: "游戏娱乐", module: "entertainment", tone: "indigo", index: "10" },
+  "/finance": { label: "财务", module: "finance", tone: "amber", index: "10b" },
   "/settings": { label: "数据与设置", module: "settings", tone: "graphite", index: "11" },
 };
 

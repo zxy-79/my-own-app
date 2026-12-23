@@ -61,13 +61,14 @@ export function Skeleton({ lines = 4 }: { lines?: number }) {
   return <div className="skeleton-stack" aria-label="正在加载">{Array.from({ length: lines }, (_, index) => <div className="skeleton-line" key={index} />)}</div>;
 }
 
-export function Modal({ title, description, open, onClose, children, wide = false }: {
+export function Modal({ title, description, open, onClose, children, wide = false, className }: {
   title: string;
   description?: string;
   open: boolean;
   onClose: () => void;
   children: ReactNode;
   wide?: boolean;
+  className?: string;
 }) {
   const modalRef = useRef<HTMLElement>(null);
   // onClose 常是内联箭头函数，每次渲染都会换新引用；用它做 effect 依赖会让
@@ -109,7 +110,7 @@ export function Modal({ title, description, open, onClose, children, wide = fals
   // 弹窗挂到 body 上：避免被页面里的 transform / 溢出容器裁掉或错位
   return createPortal(
     <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-      <section ref={modalRef} className={classNames("modal", "glass-regular", wide && "modal-wide")} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={description ? descriptionId : undefined}>
+      <section ref={modalRef} className={classNames("modal", "glass-regular", wide && "modal-wide", className)} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={description ? descriptionId : undefined}>
         <header className="modal-header">
           <div><h2 id={titleId}>{title}</h2>{description ? <p id={descriptionId}>{description}</p> : null}</div>
           <IconButton label="关闭" onClick={onClose}><X size={20} /></IconButton>

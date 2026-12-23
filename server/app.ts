@@ -11,7 +11,8 @@ import { DatabaseManager } from "./database.js";
 import { AppStore, NotFoundError, ValidationError } from "./store.js";
 import { BackupManager } from "./backup.js";
 import { buildDashboard } from "./dashboard.js";
-import { collectionDefinitions, isCollectionName, sourceCollectionByType, type CollectionName } from "./collections.js";
+import { FinanceService } from "./finance.js";
+import { collectionDefinitions, isCollectionName, isFinanceCollection, sourceCollectionByType, type CollectionName } from "./collections.js";
 import { openPathCommand } from "./platform.js";
 import { registerAuth } from "./auth.js";
 
@@ -30,6 +31,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   const manager = new DatabaseManager(paths);
   const store = new AppStore(manager);
   const backups = new BackupManager(manager, store, paths);
+  const finance = new FinanceService(store);
   const app = Fastify({ logger: options.logger ?? false, bodyLimit: 2 * 1024 * 1024 });
 
   // 响应压缩必须最先注册：注册之前定义的路由不会压缩
@@ -193,6 +195,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   app.post("/api/collections/:collection", async (request, reply) => {
     const { collection } = request.params as { collection: string };
     assertCollection(collection);
+    assertNotFinanceCollection(collection);
     const input = bodySchema.parse(request.body ?? {});
     const entity = store.create(collection, collection === "applications" ? withApplicationTitle(input) : input);
     if (collection === "applications") syncInterviewPlan(entity);
@@ -202,6 +205,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   app.patch("/api/collections/:collection/:id", async (request) => {
     const { collection, id } = request.params as { collection: string; id: string };
     assertCollection(collection);
+    assertNotFinanceCollection(collection);
     const input = bodySchema.parse(request.body ?? {});
     const entity = store.update(
       collection,
@@ -215,6 +219,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   app.delete("/api/collections/:collection/:id", async (request) => {
     const { collection, id } = request.params as { collection: string; id: string };
     assertCollection(collection);
+    assertNotFinanceCollection(collection);
     const deleted = store.softDelete(collection, id);
     // 删除投递时连同它挂在今日计划里的面试事项一起收进回收站，避免留下没有来源的孤儿。
     if (collection === "applications") {
@@ -238,6 +243,64 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     assertCollection(collection);
     store.permanentDelete(collection, id);
     return reply.code(204).send();
+  });
+
+  // ---- 财务：账户、流水、外债 ----
+  app.get("/api/finance/bootstrap", async () => ({ data: finance.bootstrap() }));
+  app.get("/api/finance/months/:month", async (request) => {
+    const { month } = request.params as { month: string };
+    return { data: finance.month(month) };
+  });
+
+  app.post("/api/finance/transactions", async (request, reply) => {
+    const input = bodySchema.parse(request.body ?? {});
+    return reply.code(201).send({ data: finance.createTransaction(input) });
+  });
+  app.patch("/api/finance/transactions/:id", async (request) => {
+    const { id } = request.params as { id: string };
+    const input = bodySchema.parse(request.body ?? {});
+    return { data: finance.updateTransaction(id, input) };
+  });
+  app.delete("/api/finance/transactions/:id", async (request) => {
+    const { id } = request.params as { id: string };
+    return { data: finance.deleteTransaction(id) };
+  });
+
+  app.post("/api/finance/accounts", async (request, reply) => {
+    const input = bodySchema.parse(request.body ?? {});
+    return reply.code(201).send({ data: finance.createAccount(input) });
+  });
+  app.patch("/api/finance/accounts/:id", async (request) => {
+    const { id } = request.params as { id: string };
+    const input = bodySchema.parse(request.body ?? {});
+    return { data: finance.updateAccount(id, input) };
+  });
+  app.delete("/api/finance/accounts/:id", async (request) => {
+    const { id } = request.params as { id: string };
+    return { data: finance.deleteAccount(id) };
+  });
+
+  app.post("/api/finance/debts", async (request, reply) => {
+    const input = bodySchema.parse(request.body ?? {});
+    return reply.code(201).send({ data: finance.createDebt(input) });
+  });
+  app.patch("/api/finance/debts/:id", async (request) => {
+    const { id } = request.params as { id: string };
+    const input = bodySchema.parse(request.body ?? {});
+    return { data: finance.updateDebt(id, input) };
+  });
+  app.delete("/api/finance/debts/:id", async (request) => {
+    const { id } = request.params as { id: string };
+    return { data: finance.deleteDebt(id) };
+  });
+  app.post("/api/finance/debts/:id/payments", async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const input = bodySchema.parse(request.body ?? {});
+    return reply.code(201).send({ data: finance.addPayment(id, input) });
+  });
+  app.delete("/api/finance/debt-payments/:id", async (request) => {
+    const { id } = request.params as { id: string };
+    return { data: finance.deletePayment(id) };
   });
 
   // 完成计划时顺手写一条“零时长”的今日进度：过期事项补完也能在今日进程里看到
@@ -690,6 +753,11 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
 
 function assertCollection(value: string): asserts value is keyof typeof collectionDefinitions {
   if (!isCollectionName(value)) throw new NotFoundError("模块不存在");
+}
+
+/** 财务数据的写入统一走财务接口，保证转账、外债和账户余额的规则不被绕过。 */
+function assertNotFinanceCollection(value: CollectionName): void {
+  if (isFinanceCollection(value)) throw new ValidationError("财务记录请在财务页面里操作");
 }
 
 function latestSchemaVersion(manager: DatabaseManager): string | null {

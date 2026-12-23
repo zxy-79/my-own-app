@@ -262,7 +262,79 @@ export const collectionDefinitions = {
     fields: ["entertainment_id", "started_at", "ended_at", "duration_minutes", "progress_note"],
     search: ["progress_note"],
   },
+  financeAccounts: {
+    table: "finance_accounts",
+    title: "name",
+    module: "finance",
+    required: ["name", "type"],
+    fields: ["name", "type", "initial_balance_cents", "note", "sort_order", "archived_at"],
+    search: [],
+  },
+  financeCategories: {
+    table: "finance_categories",
+    title: "name",
+    module: "finance",
+    required: ["kind", "name"],
+    fields: ["kind", "name", "icon", "color", "sort_order", "is_hidden"],
+    search: [],
+  },
+  financeTransactions: {
+    table: "finance_transactions",
+    title: "note",
+    module: "finance",
+    required: ["kind", "amount_cents", "occurred_on", "account_id"],
+    fields: ["kind", "amount_cents", "occurred_on", "account_id", "to_account_id", "category_id", "note"],
+    search: [],
+  },
+  financeDebts: {
+    table: "finance_debts",
+    title: "counterparty",
+    module: "finance",
+    required: ["direction", "counterparty", "principal_cents", "start_date"],
+    fields: ["direction", "counterparty", "principal_cents", "start_date", "due_date", "account_id", "note"],
+    search: [],
+  },
+  financeDebtPayments: {
+    table: "finance_debt_payments",
+    title: "debt_id",
+    module: "finance",
+    required: ["debt_id", "amount_cents", "paid_on"],
+    fields: ["debt_id", "amount_cents", "paid_on", "account_id", "note"],
+    search: [],
+  },
+  financeBudgets: {
+    table: "finance_budgets",
+    title: "month",
+    module: "finance",
+    required: ["month", "amount_cents"],
+    fields: ["month", "category_id", "amount_cents"],
+    search: [],
+  },
+  financeRecurring: {
+    table: "finance_recurring",
+    title: "note",
+    module: "finance",
+    required: ["kind", "amount_cents", "account_id", "frequency", "start_date"],
+    fields: ["kind", "amount_cents", "category_id", "account_id", "to_account_id", "note", "frequency", "start_date", "end_date", "day_of_month", "weekday", "month", "enabled", "last_generated_on"],
+    search: [],
+  },
 } as const;
+
+export const FINANCE_COLLECTIONS = [
+  "financeAccounts",
+  "financeCategories",
+  "financeTransactions",
+  "financeDebts",
+  "financeDebtPayments",
+  "financeBudgets",
+  "financeRecurring",
+] as const satisfies readonly CollectionName[];
+
+export type FinanceCollectionName = (typeof FINANCE_COLLECTIONS)[number];
+
+export function isFinanceCollection(name: CollectionName): name is FinanceCollectionName {
+  return (FINANCE_COLLECTIONS as readonly string[]).includes(name);
+}
 
 export type CollectionName = keyof typeof collectionDefinitions;
 

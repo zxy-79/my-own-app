@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import type { DatabaseManager } from "./database.js";
 import {
   collectionDefinitions,
+  FINANCE_COLLECTIONS,
+  isFinanceCollection,
   type CollectionName,
   sourceCollectionByType,
 } from "./collections.js";
@@ -97,9 +99,22 @@ export class AppStore {
         .prepare(`INSERT INTO trash_entries(id, collection, entity_id, display_title, deleted_at)
           VALUES (?, ?, ?, ?, ?)
           ON CONFLICT(collection, entity_id) DO UPDATE SET display_title = excluded.display_title, deleted_at = excluded.deleted_at`)
-        .run(randomUUID(), name, id, String(row[definition.title] ?? "未命名记录"), now);
+        .run(randomUUID(), name, id, this.trashTitle(name, row), now);
     })();
     return this.get(name, id, true);
+  }
+
+  /** 删进回收站时展示给用户看的标题；财务记录没有统一标题字段，这里拼一个更易认的。 */
+  private trashTitle(name: CollectionName, row: Entity): string {
+    const money = (Number(row.amount_cents ?? 0) / 100).toFixed(2);
+    if (name === "financeTransactions") {
+      const kind = row.kind === "expense" ? "支出" : row.kind === "income" ? "收入" : "转账";
+      return `${kind} ¥${money}${row.occurred_on ? ` · ${row.occurred_on}` : ""}`;
+    }
+    if (name === "financeDebtPayments") {
+      return `外债收付 ¥${money}${row.paid_on ? ` · ${row.paid_on}` : ""}`;
+    }
+    return String(row[collectionDefinitions[name].title] ?? "未命名记录");
   }
 
   restore(name: CollectionName, id: string): Entity {
@@ -159,10 +174,17 @@ export class AppStore {
     return this.getDailyReview(date)!;
   }
 
-  state(): Record<string, any> {
-    const collections = Object.fromEntries(
-      (Object.keys(collectionDefinitions) as CollectionName[]).map((name) => [name, this.list(name)]),
-    );
+  /**
+   * 整包状态给界面首页用。财务流水会越记越多，默认不塞进整包（改为财务接口单独取）；
+   * 备份导出时才 includeFinance=true，把完整数据写进 all-data.json。
+   */
+  state(includeFinance = false): Record<string, any> {
+    const names = (Object.keys(collectionDefinitions) as CollectionName[])
+      .filter((name) => includeFinance || !isFinanceCollection(name));
+    const collections = Object.fromEntries(names.map((name) => [name, this.list(name)]));
+    if (!includeFinance) {
+      for (const name of FINANCE_COLLECTIONS) collections[name] = [];
+    }
     collections.planItems = (collections.planItems as Entity[]).map((item) => ({
       ...item,
       display_title: this.sourceTitle(item.source_entity_type, item.source_entity_id) || item.title,

@@ -34,10 +34,10 @@ function renderApp() {
 afterEach(() => { vi.unstubAllGlobals(); document.documentElement.removeAttribute("data-theme"); document.documentElement.removeAttribute("data-appearance"); window.history.pushState({}, "", "/"); });
 
 describe("application shell", () => {
-  it("renders all nine requested navigation destinations", async () => {
+  it("renders all ten requested navigation destinations", async () => {
     mockApi();
     const { container } = renderApp();
-    for (const label of ["首页总览", "今日计划", "自媒体", "开发工作", "咨询工作", "健身计划", "饮食计划", "游戏娱乐", "数据与设置"]) {
+    for (const label of ["首页总览", "今日计划", "自媒体", "开发工作", "咨询工作", "健身计划", "饮食计划", "游戏娱乐", "财务", "数据与设置"]) {
       expect(await screen.findByRole("link", { name: label })).toBeInTheDocument();
     }
     expect(screen.getByRole("button", { name: /搜索所有内容/ })).toBeInTheDocument();
@@ -87,7 +87,7 @@ describe("application shell", () => {
     expect(container.querySelector(".app-shell")).toHaveClass("neo-shell");
     expect(document.querySelector(".ambient-environment")).not.toBeInTheDocument();
     expect(container.querySelector(".brand-mark img")).toHaveAttribute("src", "/assets/neo/muzi-app-icon-brand.png");
-    expect(container.querySelectorAll(".neo-nav-emblem")).toHaveLength(13);
+    expect(container.querySelectorAll(".neo-nav-emblem")).toHaveLength(14);
   });
 
   it("shows save failure instead of a false saved state", async () => {

@@ -5,8 +5,8 @@ import { ModuleArtwork, moduleArtworkSources } from "../../src/components/Module
 describe("AI-generated module artwork", () => {
   it("provides one unique local asset for every application module", () => {
     const sources = Object.values(moduleArtworkSources);
-    expect(sources).toHaveLength(13);
-    expect(new Set(sources).size).toBe(12);
+    expect(sources).toHaveLength(14);
+    expect(new Set(sources).size).toBe(13);
     for (const source of sources) expect(source).toMatch(/^\/assets\/module-icons\/.+-v1\.webp$/);
   });
 

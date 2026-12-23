@@ -8,7 +8,7 @@ async function create(request: APIRequestContext, collection: string, payload: R
   return (await response.json()).data;
 }
 
-test("opens locally, uses no external runtime resources, and reaches all nine pages", async ({ page }) => {
+test("opens locally, uses no external runtime resources, and reaches all ten pages", async ({ page }) => {
   const externalRequests: string[] = [];
   page.on("request", (request) => {
     const url = new URL(request.url());
@@ -19,7 +19,7 @@ test("opens locally, uses no external runtime resources, and reaches all nine pa
   await expect(page.getByRole("heading", { name: /从重点开始/ })).toBeVisible();
   const destinations = [
     ["首页总览", /从重点开始/], ["今日计划", "今日计划"], ["自媒体", "自媒体"], ["开发工作", "开发工作"],
-    ["咨询工作", "咨询工作"], ["健身计划", "健身计划"], ["饮食计划", "饮食计划"], ["游戏娱乐", "游戏娱乐"], ["数据与设置", "数据与设置"],
+    ["咨询工作", "咨询工作"], ["健身计划", "健身计划"], ["饮食计划", "饮食计划"], ["游戏娱乐", "游戏娱乐"], ["财务", "财务"], ["数据与设置", "数据与设置"],
   ] as const;
   for (const [link, heading] of destinations) {
     await page.getByRole("link", { name: link }).click();
@@ -147,13 +147,13 @@ test("uses a distinct local AI-generated icon for every module in one consistent
   await expect(page.locator(".page-header-icon .module-artwork")).toBeVisible();
   await expect(page.locator(".toolbar-page-icon .module-artwork")).toBeVisible();
   const navigationIcons = page.locator(".nav-link > .module-artwork");
-  await expect(navigationIcons).toHaveCount(9);
+  await expect(navigationIcons).toHaveCount(10);
   const iconState = await navigationIcons.evaluateAll((icons) => ({
     sources: icons.map((icon) => (icon as HTMLImageElement).getAttribute("src")),
     allLoaded: icons.every((icon) => (icon as HTMLImageElement).complete && (icon as HTMLImageElement).naturalWidth >= 500),
     radii: icons.map((icon) => Number.parseFloat(getComputedStyle(icon).borderTopLeftRadius)),
   }));
-  expect(new Set(iconState.sources).size).toBe(9);
+  expect(new Set(iconState.sources).size).toBe(10);
   expect(iconState.sources.every((source) => source?.startsWith("/assets/module-icons/") && source.endsWith("-v1.webp"))).toBeTruthy();
   expect(iconState.allLoaded).toBeTruthy();
   expect(Math.min(...iconState.radii)).toBeGreaterThanOrEqual(9);
@@ -212,7 +212,7 @@ test("keeps Neo isolated, multicolor and overflow-free across all pages and targ
 
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/");
-    await expect(page.locator(".neo-nav-emblem")).toHaveCount(9);
+    await expect(page.locator(".neo-nav-emblem")).toHaveCount(10);
     const emblemState = await page.locator(".neo-nav-emblem").evaluateAll((emblems) => ({
       allUseSprite: emblems.every((emblem) => getComputedStyle(emblem).backgroundImage.includes("module-emblems.png")),
       positions: emblems.map((emblem) => getComputedStyle(emblem).backgroundPosition),

@@ -21,7 +21,9 @@ const emptyState: WorkspaceState = {
   planItems: [], quickMemos: [], timeEntries: [], daySummaries: [], knowledgeBases: [], knowledgeGroups: [], knowledgeNotes: [], applications: [], studyLogs: [], studyPoints: [], mediaContents: [], devProjects: [], devMilestones: [], devWorkItems: [], devLogs: [],
   clients: [], consultingProjects: [], consultingInteractions: [], consultingDeliverables: [], consultingFollowups: [], consultingTimeEntries: [],
   workoutTemplates: [], workoutTemplateExercises: [], workouts: [], workoutExercises: [], workoutSets: [], bodyMetrics: [], nutritionTargets: [],
-  foods: [], meals: [], mealItems: [], entertainmentItems: [], playSessions: [], settings: {}, trash: [],
+  foods: [], meals: [], mealItems: [], entertainmentItems: [], playSessions: [],
+  financeAccounts: [], financeCategories: [], financeTransactions: [], financeDebts: [], financeDebtPayments: [], financeBudgets: [], financeRecurring: [],
+  settings: {}, trash: [],
 };
 
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);

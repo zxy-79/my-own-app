@@ -34,6 +34,13 @@ export type WorkspaceState = {
   mealItems: Entity[];
   entertainmentItems: Entity[];
   playSessions: Entity[];
+  financeAccounts: Entity[];
+  financeCategories: Entity[];
+  financeTransactions: Entity[];
+  financeDebts: Entity[];
+  financeDebtPayments: Entity[];
+  financeBudgets: Entity[];
+  financeRecurring: Entity[];
   settings: Record<string, any>;
   trash: Entity[];
 };
