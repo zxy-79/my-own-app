@@ -70,7 +70,7 @@ export function FitnessPage() {
 
 function SetRow({ set, run }: any) {
   const [reps, setReps] = useState(set.reps ?? ""); const [weight, setWeight] = useState(set.weight ?? "");
-  return <><strong>{set.set_number}</strong><input aria-label={`第${set.set_number}组次数`} type="number" value={reps} onChange={(event) => setReps(event.target.value)} onBlur={() => void run(() => api.update("workoutSets", set.id, { reps: reps === "" ? null : Number(reps) }))} /><input aria-label={`第${set.set_number}组重量`} type="number" step="0.5" value={weight} onChange={(event) => setWeight(event.target.value)} onBlur={() => void run(() => api.update("workoutSets", set.id, { weight: weight === "" ? null : Number(weight) }))} /><button className={`set-check ${set.completed ? "active" : ""}`} onClick={() => void run(() => api.update("workoutSets", set.id, { completed: set.completed ? 0 : 1 }))}><Check size={14} /></button></>;
+  return <><strong>{set.set_number}</strong><input aria-label={`第${set.set_number}组次数`} type="number" value={reps} onChange={(event) => setReps(event.target.value)} onBlur={() => void run(() => api.update("workoutSets", set.id, { reps: reps === "" ? null : Number(reps) }), { quiet: true })} /><input aria-label={`第${set.set_number}组重量`} type="number" step="0.5" value={weight} onChange={(event) => setWeight(event.target.value)} onBlur={() => void run(() => api.update("workoutSets", set.id, { weight: weight === "" ? null : Number(weight) }), { quiet: true })} /><button className={`set-check ${set.completed ? "active" : ""}`} onClick={() => void run(() => api.update("workoutSets", set.id, { completed: set.completed ? 0 : 1 }))}><Check size={14} /></button></>;
 }
 
 function findPrevious(data: any, name: string, currentWorkoutId: string) {

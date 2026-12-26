@@ -92,9 +92,9 @@ export function DashboardPage() {
     if (memo === savedMemo || (!memo.trim() && !memoId)) return;
     try {
       setMemoError("");
-      if (memoId) await run(() => api.update("quickMemos", memoId, { content: memo }));
+      if (memoId) await run(() => api.update("quickMemos", memoId, { content: memo }), { quiet: true });
       else {
-        const created = await run(() => api.create("quickMemos", { content: memo }));
+        const created = await run(() => api.create("quickMemos", { content: memo }), { quiet: true });
         setMemoId(created.id);
       }
       setSavedMemo(memo);

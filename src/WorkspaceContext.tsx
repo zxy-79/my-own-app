@@ -5,13 +5,15 @@ import type { WorkspaceState } from "./types";
 
 type SaveStatus = "idle" | "saving" | "saved" | "error";
 type SaveHandler = () => Promise<void> | void;
+/** quiet：后台自动保存用。成功时不动顶部“自动保存”提示；失败仍会显示红色“保存失败”。 */
+type RunOptions = { quiet?: boolean };
 
 type WorkspaceContextValue = {
   data: WorkspaceState;
   loading: boolean;
   error: string | null;
   saveStatus: SaveStatus;
-  run: <T>(operation: () => Promise<T>) => Promise<T>;
+  run: <T>(operation: () => Promise<T>, options?: RunOptions) => Promise<T>;
   saveNow: () => Promise<void>;
   registerSaveHandler: (handler: SaveHandler) => () => void;
   refresh: () => Promise<void>;
@@ -61,12 +63,18 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     ]);
   }, [queryClient]);
 
-  const run = useCallback(async <T,>(operation: () => Promise<T>) => {
-    setSaveStatus("saving");
+  const run = useCallback(async <T,>(operation: () => Promise<T>, options?: RunOptions) => {
+    const quiet = Boolean(options?.quiet);
+    if (!quiet) setSaveStatus("saving");
     try {
       const result = await operation();
       await refreshSavedData();
-      setSaveStatus("saved");
+      if (quiet) {
+        // 自动保存成功时保持右上角提示不动；如果之前是失败提示，恢复成普通状态。
+        setSaveStatus((current) => (current === "error" ? "idle" : current));
+      } else {
+        setSaveStatus("saved");
+      }
       return result;
     } catch (error) {
       setSaveStatus("error");

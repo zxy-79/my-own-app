@@ -68,7 +68,7 @@ export function AppLayout() {
     const next = nameDraft.trim();
     setNameDraft(null);
     if (next === String(data.settings.appName ?? "")) return;
-    await run(() => api.saveSettings({ appName: next })).catch(() => undefined);
+    await run(() => api.saveSettings({ appName: next }), { quiet: true }).catch(() => undefined);
   };
   const theme = data.settings.theme === "dark" ? "dark" : "light";
   const ambientScene = chooseAmbientScene(currentPage.module, theme);

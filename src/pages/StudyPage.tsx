@@ -238,7 +238,7 @@ export function StudyPage() {
                     value={log.summary ?? ""}
                     rows={3}
                     placeholder="今天大致学了什么，用几句话记下来（离开输入框自动保存）"
-                    onCommit={(next) => run(() => api.update("studyLogs", log.id, { summary: next }))}
+                    onCommit={(next) => run(() => api.update("studyLogs", log.id, { summary: next }), { quiet: true })}
                   />
 
                   <div className="study-points">
@@ -268,7 +268,7 @@ export function StudyPage() {
                             value={point.scenario ?? ""}
                             rows={2}
                             placeholder="这个知识点用在哪里？例如：导航路径规划、网络路由"
-                            onCommit={(next) => updatePoint(point.id, { scenario: next })}
+                            onCommit={(next) => run(() => api.update("studyPoints", point.id, { scenario: next }), { quiet: true })}
                           />
                         ) : null}
                       </div>

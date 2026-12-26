@@ -149,7 +149,7 @@ export function KnowledgePage() {
     if (skipSave.current) { skipSave.current = false; return; }
     if (saveTimer.current) window.clearTimeout(saveTimer.current);
     saveTimer.current = window.setTimeout(() => {
-      void run(() => api.update("knowledgeNotes", noteId, { ...draft }));
+      void run(() => api.update("knowledgeNotes", noteId, { ...draft }), { quiet: true }).catch(() => undefined);
     }, 800);
     return () => { if (saveTimer.current) window.clearTimeout(saveTimer.current); };
   }, [draft, noteId, run]);
@@ -177,7 +177,7 @@ export function KnowledgePage() {
       openInEditRef.current = true;
       setNoteId(created.id);
       flashNewNote(created.id);
-      void run(() => api.saveSettings({ knowledgeLastNoteId: created.id })).catch(() => undefined);
+      void run(() => api.saveSettings({ knowledgeLastNoteId: created.id }), { quiet: true }).catch(() => undefined);
     }
     } finally {
       submittingRef.current = false;
@@ -325,7 +325,7 @@ export function KnowledgePage() {
                                 {groupNotes.map((note) => (
                                   <div className={classNames("kb-row", "kb-row-note", note.id === noteId && "is-active", note.id === flashNoteId && "is-new")} key={note.id} style={{ paddingLeft: 34 }}>
                                     {selecting ? <input type="checkbox" checked={selected.includes(note.id)} onChange={(event) => setSelected((list) => event.target.checked ? [...list, note.id] : list.filter((item) => item !== note.id))} /> : <FileText size={11} />}
-                                    <button type="button" className="kb-row-main" onClick={() => { openInEditRef.current = false; setNoteId(note.id); if (isMobile) setTreeOpen(false); void run(() => api.saveSettings({ knowledgeLastNoteId: note.id })).catch(() => undefined); }} onDoubleClick={() => setRenaming({ collection: "knowledgeNotes", id: note.id, value: text(note.title) })}>
+                                    <button type="button" className="kb-row-main" onClick={() => { openInEditRef.current = false; setNoteId(note.id); if (isMobile) setTreeOpen(false); void run(() => api.saveSettings({ knowledgeLastNoteId: note.id }), { quiet: true }).catch(() => undefined); }} onDoubleClick={() => setRenaming({ collection: "knowledgeNotes", id: note.id, value: text(note.title) })}>
                                       <span className="kb-row-name" title={text(note.title)}>{text(note.title)}</span>
                                     </button>
                                     <div className="kb-row-actions">

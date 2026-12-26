@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -24,6 +25,12 @@ function mockApi(theme = "light", backupStatus: Record<string, any> | null = nul
 function SaveFailureTrigger() {
   const { run } = useWorkspace();
   return <button onClick={() => void run(async () => { throw new Error("数据文件不可写"); }).catch(() => undefined)}>制造保存失败</button>;
+}
+
+function QuietSaveTrigger() {
+  const { run } = useWorkspace();
+  const [done, setDone] = useState(false);
+  return <button onClick={() => void run(async () => { await new Promise((resolve) => setTimeout(resolve, 30)); }, { quiet: true }).then(() => setDone(true))}>{done ? "后台保存完成" : "后台保存"}</button>;
 }
 
 function renderApp() {
@@ -96,6 +103,17 @@ describe("application shell", () => {
     render(<QueryClientProvider client={client}><WorkspaceProvider><SaveFailureTrigger /><App /></WorkspaceProvider></QueryClientProvider>);
     await userEvent.click(await screen.findByRole("button", { name: "制造保存失败" }));
     expect(await screen.findByText("保存失败")).toBeInTheDocument();
+  });
+
+  it("keeps the save indicator still for quiet background saves", async () => {
+    mockApi();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { container } = render(<QueryClientProvider client={client}><WorkspaceProvider><QuietSaveTrigger /><App /></WorkspaceProvider></QueryClientProvider>);
+    const indicator = container.querySelector<HTMLElement>(".save-indicator");
+    expect(indicator).toHaveTextContent("自动保存");
+    await userEvent.click(await screen.findByRole("button", { name: "后台保存" }));
+    expect(await screen.findByRole("button", { name: "后台保存完成" })).toBeInTheDocument();
+    expect(indicator).toHaveTextContent("自动保存");
   });
 
   it("offers a manual save button and confirms a successful disk save", async () => {

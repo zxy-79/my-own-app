@@ -43,7 +43,7 @@ export function TodayPage() {
 
   const persistReview = useCallback(async () => {
     if (review === savedReview) return;
-    await run(() => api.setReview(selectedDate, review));
+    await run(() => api.setReview(selectedDate, review), { quiet: true });
     setSavedReview(review);
   }, [review, run, savedReview, selectedDate]);
 

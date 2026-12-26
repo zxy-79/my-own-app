@@ -426,8 +426,12 @@ test("keeps linked plan titles live and opens the source module", async ({ page,
 test("auto-saves a quick memo across reload and converts it into today's plan", async ({ page }) => {
   await page.goto("/");
   const memo = page.getByLabel("快速备忘");
-  await memo.fill("自动保存并转换的备忘");
-  await expect(page.getByRole("status")).toContainText("已保存", { timeout: 5_000 });
+  await Promise.all([
+    page.waitForResponse((response) => response.url().includes("/api/collections/quickMemos") && ["POST", "PATCH"].includes(response.request().method())),
+    memo.fill("自动保存并转换的备忘"),
+  ]);
+  // 后台自动保存不应让右上角提示闪成“保存中/已保存”
+  await expect(page.locator(".save-indicator")).toContainText("自动保存", { timeout: 5_000 });
   await page.reload();
   await expect(page.getByLabel("快速备忘")).toHaveValue("自动保存并转换的备忘");
   await page.getByRole("button", { name: "转为今日事项" }).click();
