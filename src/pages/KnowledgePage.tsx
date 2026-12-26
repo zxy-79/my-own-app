@@ -48,6 +48,8 @@ export function KnowledgePage() {
   const [lightbox, setLightbox] = useState<string | null>(null);
   const contentRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  // 只有刚新建的笔记直接进入编辑；点击/切换已有笔记默认显示预览。
+  const openInEditRef = useRef(false);
   const [draft, setDraft] = useState<{ title: string; content: string; tags: string; priority: string } | null>(null);
 
   // 新建笔记后让它高亮一会儿，方便在列表里找到
@@ -135,7 +137,9 @@ export function KnowledgePage() {
   useEffect(() => {
     if (!currentNote) { setDraft(null); return; }
     setDraft({ title: text(currentNote.title), content: text(currentNote.content), tags: text(currentNote.tags), priority: text(currentNote.priority || "medium") });
-    setPreview(false);
+    const openInEdit = openInEditRef.current;
+    openInEditRef.current = false;
+    setPreview(!openInEdit);
   }, [currentNote?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const saveTimer = useRef<number | null>(null);
@@ -170,6 +174,7 @@ export function KnowledgePage() {
     }
     if (target.kind === "note") {
       const created = await run(() => api.create("knowledgeNotes", { base_id: target.baseId, group_id: target.groupId, title: name, content: "", tags: "", priority: "medium", sort_order: notesOf(target.groupId).length }));
+      openInEditRef.current = true;
       setNoteId(created.id);
       flashNewNote(created.id);
       void run(() => api.saveSettings({ knowledgeLastNoteId: created.id })).catch(() => undefined);
@@ -320,7 +325,7 @@ export function KnowledgePage() {
                                 {groupNotes.map((note) => (
                                   <div className={classNames("kb-row", "kb-row-note", note.id === noteId && "is-active", note.id === flashNoteId && "is-new")} key={note.id} style={{ paddingLeft: 34 }}>
                                     {selecting ? <input type="checkbox" checked={selected.includes(note.id)} onChange={(event) => setSelected((list) => event.target.checked ? [...list, note.id] : list.filter((item) => item !== note.id))} /> : <FileText size={11} />}
-                                    <button type="button" className="kb-row-main" onClick={() => { setNoteId(note.id); if (isMobile) setTreeOpen(false); void run(() => api.saveSettings({ knowledgeLastNoteId: note.id })).catch(() => undefined); }} onDoubleClick={() => setRenaming({ collection: "knowledgeNotes", id: note.id, value: text(note.title) })}>
+                                    <button type="button" className="kb-row-main" onClick={() => { openInEditRef.current = false; setNoteId(note.id); if (isMobile) setTreeOpen(false); void run(() => api.saveSettings({ knowledgeLastNoteId: note.id })).catch(() => undefined); }} onDoubleClick={() => setRenaming({ collection: "knowledgeNotes", id: note.id, value: text(note.title) })}>
                                       <span className="kb-row-name" title={text(note.title)}>{text(note.title)}</span>
                                     </button>
                                     <div className="kb-row-actions">
